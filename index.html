@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Was steht denn da? · Prototyp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+
+  <header class="top">
+    <div class="search">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Gebäude suchen …" autocomplete="off">
+    </div>
+    <div class="places" id="places">
+      <button data-g="Luzern" class="on">Luzern</button>
+      <button data-g="Sempach">Sempach</button>
+    </div>
+  </header>
+
+  <div class="chips" id="chips">
+    <button data-f="alle" class="on">Alle</button>
+    <button data-f="3">schützenswert</button>
+    <button data-f="2">erhaltenswert</button>
+    <button data-f="kdv">Denkmalverzeichnis</button>
+  </div>
+
+  <div class="legend" id="legend">
+    <div class="tabs"><button data-m="bew" class="on">Bewertung</button><button data-m="bj">Baujahr</button></div>
+    <div id="lgBew">
+      <div><span class="sw" style="background:var(--b0)"></span>schützenswert</div>
+      <div><span class="sw" style="background:var(--b2)"></span>erhaltenswert</div>
+      <div><span class="sw" style="background:#A3A29C"></span>Dokumentation</div>
+    </div>
+    <div id="lgBj" hidden>
+      <div><span class="sw" style="background:var(--b0)"></span>vor 1500</div>
+      <div><span class="sw" style="background:var(--b1)"></span>1500–1799</div>
+      <div><span class="sw" style="background:var(--b2)"></span>1800–1914</div>
+      <div><span class="sw" style="background:var(--b3)"></span>1915–1945</div>
+      <div><span class="sw" style="background:var(--b4)"></span>ab 1946</div>
+      <div><span class="sw" style="background:#C9C7BF"></span>unbekannt</div>
+    </div>
+  </div>
+
+  <div class="wheel-wrap">
+    <div class="wheel-label">Gebäude im Jahr</div>
+    <div class="wheel" id="wheel">
+      <button data-y="heute" class="on">Heute</button><button data-y="1970">1970</button><button data-y="1960">1960</button><button data-y="1930">1930</button><button data-y="1880">1880</button><button data-y="1864">1864</button><button data-y="1800">1800</button><button data-y="1700">1700</button><button data-y="1500">1500</button>
+    </div>
+    <button class="hist-btn" id="histBtn" hidden></button>
+  </div>
+
+  <div id="hits" class="hits" hidden></div>
+
+  <section class="results">
+    <div class="results-head"><h2>In deiner Nähe</h2><span class="count" id="count">0</span></div>
+    <div class="row" id="row"></div>
+  </section>
+
+  <div class="badge-proto">Prototyp</div>
+
+  <div id="sheet" class="sheet" aria-hidden="true">
+    <button class="close" id="close" aria-label="Schliessen">✕</button>
+    <div class="sheet-hero" id="hero"><div class="hero-ic" id="heroIc"></div></div>
+    <div class="sheet-body">
+      <div class="eyebrow" id="dEyebrow"></div>
+      <h1 id="dTitle"></h1>
+      <div class="sub" id="dSub"></div>
+      <div class="notice">
+        <b>Würdigung und Foto folgen.</b>
+        Der Text der Denkmalpflege und das Bild werden ergänzt, sobald die Daten freigegeben sind.
+      </div>
+      <div class="facts" id="dFacts"></div>
+      <div class="src" id="dSrc"></div>
+    </div>
+  </div>
+</div>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
