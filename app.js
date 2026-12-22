@@ -1,5 +1,5 @@
 (() => {
-  // --- Kategorien und Icons
+  // ---------- Kategorien, Icons, Farben
   const ICON = {
     sakral: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M7.5 8h9"/></svg>',
     oeffentlich: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 4l9 6.5"/><path d="M4.5 10.5V20M8 10.5V20M12 10.5V20M16 10.5V20M19.5 10.5V20M3 20.5h18"/></svg>',
@@ -8,81 +8,134 @@
     gewerbe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V11l4.5 2.7V11l4.5 2.7V11l4.5 2.7V21M3 21h18"/></svg>',
     andere: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/></svg>'
   };
+  const KINDS = Object.keys(ICON);
   const kind = k => /Kirchlich/.test(k) ? 'sakral' : /Wohn/.test(k) ? 'wohnbau' : /Landwirt/.test(k) ? 'landwirtschaft'
     : /Gewerbe|Industrie/.test(k) ? 'gewerbe' : /Öffentlich|Dienstleistung|Wehr|Verkehr/.test(k) ? 'oeffentlich' : 'andere';
   const BEW = { 3: 'schützenswert', 2: 'erhaltenswert', 1: 'Dokumentation', 0: 'nicht bewertet' };
-  const COL = { 3: '#0B1E5B', 2: '#2F6BEB', 1: '#A3A29C', 0: '#A3A29C' };
+  const BEW_COL = { 3: '#0B1E5B', 2: '#2F6BEB', 1: '#A3A29C', 0: '#A3A29C' };
+  const BAND_COL = ['#0B1E5B', '#1D3FAF', '#2F6BEB', '#74A2F6', '#BCD2FB'];
+  const UNK = '#C9C7BF';
+  const BAND_TXT = ['vor 1500', '1500–1799', '1800–1914', '1915–1945', 'ab 1946'];
+  const LIGHT = new Set(['#74A2F6', '#BCD2FB', UNK, '#A3A29C']);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const titleOf = p => p.name || p.gbez || p.adr || p.typ || 'Objekt ohne Namen';
-  const yearTxt = p => p.bj ? String(p.bj) : (p.bp ? p.bp.replace('Vor', 'vor') : '');
+  const yearTxt = p => p.bj ? String(p.bj) : (p.bp ? p.bp.replace('Vor', 'vor').replace('-', '–') : '');
   const band = p => {
     if (p.bj) return p.bj < 1500 ? 0 : p.bj < 1800 ? 1 : p.bj < 1915 ? 2 : p.bj < 1946 ? 3 : 4;
     if (p.bp === '1919-1945') return 3;
     if (/^(19[4-9]|20)/.test(p.bp || '')) return 4;
     return -1;
   };
-  const BAND_COL = ['#0B1E5B', '#1D3FAF', '#2F6BEB', '#74A2F6', '#BCD2FB'];
-  let mode = 'bew', year = null, histOn = true;
+
+  // ---------- Zustand
+  const app = document.getElementById('app');
+  let mode = 'bj', year = null, histOn = false, fBew = 'alle', fKdv = '0';
+  let ALL = [], BAGR = {};
+  const byId = {};
+
+  // Zeit: Gibt es das Gebäude im gewählten Jahr? 2 = sicher, 1 = unsicher (Baujahr unbekannt/ungenau), 0 = noch nicht gebaut
   const existed = p => {
-    if (year === null) return true;
-    if (p.bj) return p.bj <= year;
-    if (/^vor 1919$/i.test(p.bp || '')) return year >= 1919;
-    const m = /^(\d{4})-(\d{4})$/.exec(p.bp || ''); if (m) return year >= +m[2];
+    if (year === null) return 2;
+    if (p.bj) return p.bj <= year ? 2 : 0;
+    const m = /^(\d{4})-(\d{4})$/.exec(p.bp || '');
+    if (m) return year >= +m[2] ? 2 : year >= +m[1] ? 1 : 0;
+    if (/^vor 1919$/i.test(p.bp || '')) return year >= 1919 ? 2 : 1;
+    return 1;
+  };
+  const passes = p => (fBew === 'alle' || String(p.bew) === fBew) && (fKdv === '0' || p.kdv === 1);
+  const colOf = p => mode === 'bew' ? (BEW_COL[p.bew] || BEW_COL[1]) : (BAND_COL[p.band] || UNK);
+
+  // ---------- Historische Karten (swisstopo Zeitreise). Optional, per Knopf.
+  const WMTS = (layer, time) => `https://wmts.geo.admin.ch/1.0.0/${layer}/default/${time}/3857/{z}/{x}/{y}.png`;
+  const histFor = y => {
+    if (y === null) return null;
+    if (y >= 1965) return { url: WMTS('ch.swisstopo.pixelkarte-farbe-pk25.noscale', 1970), label: 'Landeskarte', yr: '1970' };
+    if (y >= 1952) return { url: WMTS('ch.swisstopo.pixelkarte-farbe-pk25.noscale', 1960), label: 'Landeskarte', yr: '1960' };
+    if (y >= 1900) return { url: WMTS('ch.swisstopo.hiks-siegfried', 1930), label: 'Siegfriedkarte', yr: '1930' };
+    if (y >= 1870) return { url: WMTS('ch.swisstopo.hiks-siegfried', 1880), label: 'Siegfriedkarte', yr: '1880' };
+    if (y >= 1845) return { url: WMTS('ch.swisstopo.hiks-dufour', 'current'), label: 'Dufourkarte', yr: 'um 1864' };
     return false;
   };
-  // Historische Karten (swisstopo WMTS, Zeitreise)
-  const WMTS = (layer, time) => `https://wmts.geo.admin.ch/1.0.0/${layer}/default/${time}/3857/{z}/{x}/{y}.png`;
-  const HIST = {
-    1970: { url: WMTS('ch.swisstopo.pixelkarte-farbe-pk25.noscale', 1970), label: 'Landeskarte 1970' },
-    1960: { url: WMTS('ch.swisstopo.pixelkarte-farbe-pk25.noscale', 1960), label: 'Landeskarte 1960' },
-    1930: { url: WMTS('ch.swisstopo.hiks-siegfried', 1930), label: 'Siegfriedkarte 1930' },
-    1880: { url: WMTS('ch.swisstopo.hiks-siegfried', 1880), label: 'Siegfriedkarte 1880' },
-    1864: { url: WMTS('ch.swisstopo.hiks-dufour', 'current'), label: 'Dufourkarte (1. Ausgabe)' }
-  };
 
-  const q = document.getElementById('q'), hits = document.getElementById('hits');
-  q.addEventListener('search', () => { if (!q.value) hits.hidden = true; });
-  // --- Karte (swisstopo, grau)
+  // ---------- Titelseite
+  const TILES = [['pano', 'span 3'], ['kapelle'], ['palast', 'span 2'], ['css', 'span 2'], ['weggis'], ['suva'], ['geissenstein', 'span 2']];
+  document.getElementById('mosaic').innerHTML = TILES.map(([n, s], i) =>
+    `<div class="tile" style="--i:${i};${s ? 'grid-column:' + s : ''}"><i style="background-image:url(img/${n}.jpg)"></i></div>`).join('');
+  document.getElementById('startBtn').onclick = () => { app.classList.add('started'); map.resize(); };
+
+  // ---------- Karte
   const map = new maplibregl.Map({
     container: 'map',
     style: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.basemap.vt/style.json',
-    center: [8.3093, 47.0502], zoom: 15, maxZoom: 19, minZoom: 10, attributionControl: false
+    center: [8.3093, 47.0502], zoom: 15.5, maxZoom: 19, minZoom: 10, attributionControl: false
   });
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© swisstopo · Daten: Kanton Luzern, Bauinventar/Denkmalverzeichnis und kGWR (Open-By)' }), 'bottom-left');
+  document.getElementById('zIn').onclick = () => map.zoomIn();
+  document.getElementById('zOut').onclick = () => map.zoomOut();
 
-  let ALL = [], BAGR = {}, filt = 'alle', gem = 'Luzern';
-  const byId = {};
+  // Pins wie im Mockup: Tropfen mit Kategorie-Icon, auf Canvas gezeichnet (keine Schriftdateien nötig)
+  const iconImg = {};
+  const loadIcons = () => Promise.all(KINDS.flatMap(k => ['#ffffff', '#111111'].map(c => new Promise(res => {
+    const im = new Image();
+    im.onload = () => { iconImg[k + c] = im; res(); }; im.onerror = res;
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ICON[k].replace(/currentColor/g, c).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" '));
+  }))));
+  const PR = 2;
+  function pinImage(col, k) {
+    const W = 36, H = 44, c = document.createElement('canvas'); c.width = W * PR; c.height = H * PR;
+    const g = c.getContext('2d'); g.scale(PR, PR);
+    const cx = W / 2, cy = 17, r = 14.5;
+    const drop = () => { g.beginPath(); g.arc(cx, cy, r, Math.PI * 0.80, Math.PI * 0.20); g.lineTo(cx, H - 2); g.closePath(); };
+    g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 3; g.shadowOffsetY = 1;
+    drop(); g.fillStyle = '#fff'; g.fill(); g.shadowColor = 'transparent';
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(22,41,46,.55)'; g.stroke();
+    g.beginPath(); g.arc(cx, cy, r - 3.5, 0, Math.PI * 2); g.fillStyle = col; g.fill();
+    const im = iconImg[k + (LIGHT.has(col) ? '#111111' : '#ffffff')];
+    if (im) g.drawImage(im, cx - 7.5, cy - 7.5, 15, 15);
+    return { width: c.width, height: c.height, data: g.getImageData(0, 0, c.width, c.height).data };
+  }
+  function clusterImage(n) {
+    const txt = n > 999 ? Math.round(n / 100) / 10 + 'k' : String(n);
+    const d = n < 20 ? 30 : n < 100 ? 36 : 42, c = document.createElement('canvas'); c.width = c.height = d * PR;
+    const g = c.getContext('2d'); g.scale(PR, PR);
+    g.beginPath(); g.arc(d / 2, d / 2, d / 2 - 1.5, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill();
+    g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
+    g.fillStyle = '#fff'; g.font = '700 13px Inter, -apple-system, Helvetica, Arial, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, d / 2, d / 2 + 0.5);
+    return { width: c.width, height: c.height, data: g.getImageData(0, 0, c.width, c.height).data };
+  }
+  map.on('styleimagemissing', e => {
+    const id = e.id;
+    if (id.startsWith('cl-')) map.addImage(id, clusterImage(+id.slice(3)), { pixelRatio: PR });
+    else if (id.startsWith('pin|')) { const [, col, k] = id.split('|'); map.addImage(id, pinImage(col, k), { pixelRatio: PR }); }
+  });
 
-  let mapReady = false, dataReady = false;
-  const tryStart = () => { if (mapReady && dataReady) setup(); };
-  map.on('load', () => { mapReady = true; tryStart(); });
-  Promise.all([fetch('data/objekte.geojson').then(r => r.json()), fetch('data/baugruppen.geojson').then(r => r.json())])
+  let mapReady = false, dataReady = false, started = false;
+  const tryStart = () => { if (mapReady && dataReady && !started) { started = true; setup(); } };
+  map.on('load', () => { mapReady = true; tryStart(); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); });
+  Promise.all([fetch('data/objekte.geojson').then(r => r.json()), fetch('data/baugruppen.geojson').then(r => r.json()), loadIcons()])
     .then(([obj, bg]) => {
       ALL = obj.features;
       ALL.forEach(f => { const p = f.properties; p.g = f.geometry.type; p.kind = kind(p.kat); p.band = band(p); byId[p.id] = f; });
-      bg.features.forEach(f => BAGR[f.properties.id] = f.properties.name);
+      bg.features.forEach(f => BAGR[f.properties.id] = String(f.properties.name || '').replace(/^\[[^\]]*\]\s*/, ''));
       dataReady = true; tryStart();
     });
 
-  const pointsFC = list => ({ type: 'FeatureCollection', features: list.map(f => ({
-    type: 'Feature', geometry: { type: 'Point', coordinates: [f.properties.lon, f.properties.lat] }, properties: f.properties })) });
-  const passes = p => existed(p) && (filt === 'alle' || (filt === 'kdv' ? p.kdv === 1 : String(p.bew) === filt));
-
   function setup() {
-    map.addSource('shapes', { type: 'geojson', data: { type: 'FeatureCollection', features: ALL } });
-    map.addSource('pts', { type: 'geojson', data: pointsFC(ALL), cluster: true, clusterMaxZoom: 14, clusterRadius: 44 });
-    const colorExpr = colorFor(mode);
-    map.addLayer({ id: 'fill', type: 'fill', source: 'shapes', minzoom: 15.5, filter: ['==', ['geometry-type'], 'Polygon'],
-      paint: { 'fill-color': colorExpr, 'fill-opacity': 0.85, 'fill-outline-color': '#ffffff' } });
-    map.addLayer({ id: 'lines', type: 'line', source: 'shapes', minzoom: 15.5, filter: ['==', ['geometry-type'], 'LineString'],
-      paint: { 'line-color': colorExpr, 'line-width': 4 } });
-    map.addLayer({ id: 'clusters', type: 'circle', source: 'pts', filter: ['has', 'point_count'],
-      paint: { 'circle-color': '#111', 'circle-radius': ['step', ['get', 'point_count'], 15, 20, 19, 100, 24], 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' } });
-    map.addLayer({ id: 'dots', type: 'circle', source: 'pts', filter: ['all', ['!', ['has', 'point_count']], ['any', ['<', ['zoom'], 15.5], ['==', ['get', 'g'], 'Point']]],
-      paint: { 'circle-color': colorExpr, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 7], 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' } });
+    map.addSource('shapes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterMaxZoom: 14, clusterRadius: 46 });
+    map.addLayer({ id: 'fill', type: 'fill', source: 'shapes', minzoom: 16, filter: ['==', ['geometry-type'], 'Polygon'],
+      paint: { 'fill-color': ['get', 'c'], 'fill-opacity': ['case', ['==', ['get', 'u'], 1], 0.25, 0.6], 'fill-outline-color': '#ffffff' } });
+    map.addLayer({ id: 'lines', type: 'line', source: 'shapes', minzoom: 16, filter: ['==', ['geometry-type'], 'LineString'],
+      paint: { 'line-color': ['get', 'c'], 'line-width': 4, 'line-opacity': ['case', ['==', ['get', 'u'], 1], 0.35, 0.9] } });
+    map.addLayer({ id: 'clusters', type: 'symbol', source: 'pts', filter: ['has', 'point_count'],
+      layout: { 'icon-image': ['concat', 'cl-', ['to-string', ['get', 'point_count']]], 'icon-allow-overlap': true } });
+    map.addLayer({ id: 'pins', type: 'symbol', source: 'pts', filter: ['!', ['has', 'point_count']],
+      layout: { 'icon-image': ['get', 'ic'], 'icon-anchor': 'bottom', 'icon-allow-overlap': false, 'icon-padding': 0,
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 17, 1], 'symbol-sort-key': ['get', 'sk'] },
+      paint: { 'icon-opacity': ['case', ['==', ['get', 'u'], 1], 0.45, 1] } });
 
-    ['fill', 'lines', 'dots'].forEach(l => {
+    ['fill', 'lines', 'pins'].forEach(l => {
       map.on('click', l, e => open(e.features[0].properties.id));
       map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer');
       map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
@@ -92,112 +145,162 @@
       map.getSource('pts').getClusterExpansionZoom(f.properties.cluster_id).then(z => map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.3 }));
     });
     map.on('moveend', list);
-    map.on('movestart', () => { hits.hidden = true; });
+    map.on('dragstart', () => { hits.hidden = true; setResults(false); });
     applyFilter();
+    legend();
   }
-
-  function colorFor(m) {
-    return m === 'bew' ? ['match', ['get', 'bew'], 3, COL[3], 2, COL[2], COL[1]]
-      : ['match', ['get', 'band'], 0, BAND_COL[0], 1, BAND_COL[1], 2, BAND_COL[2], 3, BAND_COL[3], 4, BAND_COL[4], '#C9C7BF'];
-  }
-  const cardCol = p => mode === 'bew' ? (COL[p.bew] || COL[1]) : (BAND_COL[p.band] || '#C9C7BF');
-  function setMode(m) {
-    mode = m;
-    const e = colorFor(m);
-    map.setPaintProperty('fill', 'fill-color', e); map.setPaintProperty('lines', 'line-color', e); map.setPaintProperty('dots', 'circle-color', e);
-    document.querySelectorAll('#legend .tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-    document.getElementById('lgBew').hidden = m !== 'bew'; document.getElementById('lgBj').hidden = m === 'bew';
-    list();
-  }
-  document.getElementById('legend').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b && map.getLayer('fill')) setMode(b.dataset.m); });
-
-  function setHist() {
-    if (map.getLayer('hist')) map.removeLayer('hist');
-    if (map.getSource('hist')) map.removeSource('hist');
-    const h = year !== null ? HIST[year] : null;
-    const btn = document.getElementById('histBtn');
-    if (year === null) { btn.hidden = true; return; }
-    btn.hidden = false;
-    if (!h) { btn.className = 'hist-btn none'; btn.textContent = 'Keine Karte vor 1864'; return; }
-    btn.className = 'hist-btn' + (histOn ? ' on' : '');
-    btn.textContent = (histOn ? 'Karte ' : 'Karte zeigen: ') + h.label;
-    if (!histOn) return;
-    map.addSource('hist', { type: 'raster', tiles: [h.url], tileSize: 256, attribution: '© swisstopo' });
-    map.addLayer({ id: 'hist', type: 'raster', source: 'hist', paint: { 'raster-opacity': 1, 'raster-fade-duration': 200 } }, 'fill');
-  }
-  document.getElementById('histBtn').addEventListener('click', () => { if (!HIST[year]) return; histOn = !histOn; setHist(); });
-  document.getElementById('wheel').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b || !map.getLayer('fill')) return;
-    year = b.dataset.y === 'heute' ? null : +b.dataset.y;
-    document.querySelectorAll('#wheel button').forEach(x => x.classList.toggle('on', x === b));
-    histOn = true; setHist(); applyFilter();
-    if (year !== null && mode !== 'bj') setMode('bj');
-  });
 
   function applyFilter() {
-    const sel = ALL.filter(f => passes(f.properties));
+    const sel = [];
+    ALL.forEach(f => {
+      const p = f.properties; if (!passes(p)) return;
+      const ex = existed(p); if (!ex) return;
+      p.u = ex === 1 ? 1 : 0; p.c = colOf(p); p.ic = `pin|${p.c}|${p.kind}`; p.sk = (p.u ? 10 : 0) - (p.bew || 0) - (p.kdv ? 1 : 0);
+      sel.push(f);
+    });
+    if (!map.getSource('shapes')) return;
     map.getSource('shapes').setData({ type: 'FeatureCollection', features: sel });
-    map.getSource('pts').setData(pointsFC(sel));
+    map.getSource('pts').setData({ type: 'FeatureCollection', features: sel.map(f => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [f.properties.lon, f.properties.lat] }, properties: f.properties })) });
+    document.getElementById('filterBtn').classList.toggle('active', fBew !== 'alle' || fKdv !== '0');
     list();
   }
 
-  // --- Liste «In deiner Nähe»
+  // ---------- Legende
+  function legend() {
+    const lp = c => `<span class="lp" style="background:${c}"></span>`;
+    const rows = mode === 'bew'
+      ? [[BEW_COL[3], 'schützenswert'], [BEW_COL[2], 'erhaltenswert'], [BEW_COL[1], 'übrige']]
+      : BAND_COL.map((c, i) => [c, BAND_TXT[i]]).concat([[UNK, 'unbekannt']]);
+    document.getElementById('legend').innerHTML = `<div class="lt">${mode === 'bew' ? 'Bewertung' : 'Baujahr'}</div>`
+      + rows.map(([c, t]) => `<div class="lr">${lp(c)}${t}</div>`).join('')
+      + (year !== null ? '<div class="lr" style="font-weight:600;margin-top:4px;max-width:120px">blass = Baujahr unsicher</div>' : '');
+  }
+
+  // ---------- Zeitrad: fortlaufend in Jahrzehnten, filtert die Gebäude
+  const YEARS = ['heute']; for (let y = 2020; y >= 1500; y -= 10) YEARS.push(y);
+  const ws = document.getElementById('wheelScroll');
+  ws.innerHTML = YEARS.map((y, i) => `<button type="button" data-i="${i}">${y === 'heute' ? 'Heute' : y}</button>`).join('');
+  let wIdx = 0, wRaf = 0;
+  const setYearIdx = i => {
+    i = Math.max(0, Math.min(YEARS.length - 1, i)); if (i === wIdx) return;
+    wIdx = i; const y = YEARS[i]; year = y === 'heute' ? null : y;
+    ws.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i));
+    applyFilter(); legend(); setHist();
+  };
+  ws.querySelector('button').classList.add('on');
+  ws.addEventListener('scroll', () => {
+    if (wRaf) return;
+    wRaf = requestAnimationFrame(() => { wRaf = 0; setYearIdx(Math.round(ws.scrollTop / 40)); });
+  }, { passive: true });
+  ws.addEventListener('click', e => { const b = e.target.closest('button'); if (b) ws.scrollTo({ top: +b.dataset.i * 40, behavior: 'smooth' }); });
+
+  const histBtn = document.getElementById('histBtn');
+  let histKey = '';
+  function setHist() {
+    const h = histFor(year);
+    if (h === null) { histBtn.hidden = true; histOn = false; }
+    else if (h === false) { histBtn.hidden = false; histBtn.className = 'hist-btn none'; histBtn.innerHTML = 'Keine Karte<small>vor 1845</small>'; }
+    else {
+      histBtn.hidden = false; histBtn.className = 'hist-btn' + (histOn ? ' on' : '');
+      histBtn.innerHTML = (histOn ? 'Karte ausblenden' : 'Historische Karte') + `<small>${h.label} ${h.yr}</small>`;
+    }
+    const want = h && histOn ? h.url : '';
+    if (want === histKey) return;
+    histKey = want;
+    if (map.getLayer('hist')) map.removeLayer('hist');
+    if (map.getSource('hist')) map.removeSource('hist');
+    if (want && map.getLayer('fill')) {
+      map.addSource('hist', { type: 'raster', tiles: [want], tileSize: 256, attribution: '© swisstopo' });
+      map.addLayer({ id: 'hist', type: 'raster', source: 'hist', paint: { 'raster-fade-duration': 200 } }, 'fill');
+    }
+  }
+  histBtn.addEventListener('click', () => { if (!histFor(year)) return; histOn = !histOn; setHist(); });
+
+  // ---------- «In deiner Nähe»: einklappbar
   const row = document.getElementById('row'), count = document.getElementById('count');
+  const setResults = on => app.classList.toggle('sheet-open', on);
+  setResults(true);
+  document.getElementById('resultsHead').onclick = () => setResults(!app.classList.contains('sheet-open'));
+  const card = p => {
+    const sub = [p.name || p.gbez ? p.typ : p.typ || p.kat, yearTxt(p)].filter(Boolean).join(' · ');
+    const c = colOf(p);
+    return `<button type="button" class="card" data-id="${esc(p.id)}"><div class="th${LIGHT.has(c) ? ' lt' : ''}" style="background:${c}">${ICON[p.kind]}</div>
+      <div class="meta">${esc(BEW[p.bew])}${p.kdv ? ' · KDV' : ''}</div><h4>${esc(titleOf(p))}</h4><p>${esc(sub)}</p></button>`;
+  };
+  const shown = p => passes(p) && existed(p);
   function list() {
+    if (!map.getSource('pts')) return;
     const b = map.getBounds(), c = map.getCenter();
-    const vis = ALL.filter(f => passes(f.properties) && b.contains([f.properties.lon, f.properties.lat]));
+    const vis = ALL.filter(f => shown(f.properties) && b.contains([f.properties.lon, f.properties.lat]));
     count.textContent = vis.length;
     if (map.getZoom() < 13.5) { row.innerHTML = '<div class="empty">Näher heranzoomen, um Gebäude zu sehen.</div>'; return; }
     const d = f => (f.properties.lon - c.lng) ** 2 + ((f.properties.lat - c.lat) * 1.5) ** 2;
     const top = vis.sort((a, z) => d(a) - d(z)).slice(0, 30);
-    row.innerHTML = top.length ? top.map(f => {
-      const p = f.properties;
-      const sub = [p.name || p.gbez ? p.typ : p.typ || p.kat, yearTxt(p)].filter(Boolean).join(' · ');
-      return `<div class="card" data-id="${esc(p.id)}"><div class="th${mode !== 'bew' && p.band >= 3 ? ' lt' : ''}" style="background:${cardCol(p)}">${ICON[p.kind]}</div>
-        <div class="meta">${esc(BEW[p.bew])}${p.kdv ? ' · KDV' : ''}</div><h4>${esc(titleOf(p))}</h4><p>${esc(sub)}</p></div>`;
-    }).join('') : '<div class="empty">Hier keine Objekte. Karte verschieben.</div>';
+    row.innerHTML = top.length ? top.map(f => card(f.properties)).join('') : '<div class="empty">Hier keine Objekte. Karte verschieben.</div>';
     row.scrollLeft = 0;
   }
   row.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) open(c.dataset.id); });
 
-  // --- Detail
+  // ---------- Menüs ein-/ausblenden
+  document.getElementById('cleanBtn').onclick = () => { app.classList.toggle('clean'); hits.hidden = true; };
+
+  // ---------- Detail
   const sheet = document.getElementById('sheet');
   function open(id) {
     const f = byId[id]; if (!f) return; const p = f.properties;
-    document.getElementById('hero').style.background = cardCol(p);
+    const c = colOf(p), hero = document.getElementById('hero');
+    hero.style.background = c; hero.classList.toggle('lt', LIGHT.has(c));
     document.getElementById('heroIc').innerHTML = ICON[p.kind];
-    document.getElementById('dEyebrow').textContent = BEW[p.bew] + (p.kdv ? ' · Kantonales Denkmalverzeichnis' : '');
+    document.getElementById('dEyebrow').textContent = BEW[p.bew] + (p.kdv ? ' · Denkmalverzeichnis' : '');
     document.getElementById('dTitle').textContent = titleOf(p);
-    const place = (p.name || p.gbez) && p.adr ? p.adr + ', ' + (p.plz || p.gem) : (p.plz || p.gem);
-    document.getElementById('dSub').textContent = place + (p.bagr && BAGR[p.bagr] ? ' · Baugruppe «' + BAGR[p.bagr] + '»' : '');
-    document.getElementById('dFacts').innerHTML = [['Baugattung', p.typ], ['Baujahr', yearTxt(p)], ['Kategorie', p.kat], ['Bewertung', BEW[p.bew]]]
-      .filter(x => x[1]).map(([k, v]) => `<div class="fact"><span>${k}</span>${esc(v)}</div>`).join('');
-    document.getElementById('dSrc').innerHTML = 'Quelle: Bauinventar und Kantonales Denkmalverzeichnis, Kanton Luzern (Geodatenshop, Nutzung «Open-By»). Adresse und Baujahr: Kantonales Gebäude- und Wohnungsregister (kGWR), öffentlich. Das Baujahr im Register kann bei alten oder umgebauten Bauten vom tatsächlichen Baujahr abweichen. '
-      + 'Vollständige Angaben in der <a href="https://map.geo.lu.ch/kulturgueter/denkmaeler" target="_blank" rel="noopener">Karte des Kantons</a>.';
+    document.getElementById('dSub').textContent = (p.name || p.gbez) && p.adr ? p.adr + ', ' + (p.plz ? p.plz + ' ' : '') + p.gem : (p.plz ? p.plz + ' ' : '') + p.gem;
+    document.getElementById('dChips').innerHTML = [['Baugattung', p.typ], ['Baujahr', yearTxt(p)], ['Kategorie', p.kat], ['Bewertung', BEW[p.bew]]]
+      .filter(x => x[1]).map(([k, v]) => `<div class="chip"><span>${k}</span>${esc(v)}</div>`).join('');
+    const bg = document.getElementById('dBagr');
+    if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.innerHTML = `Teil der Baugruppe <b>«${esc(BAGR[p.bagr])}»</b>`; } else bg.hidden = true;
+    document.getElementById('dSrc').innerHTML = 'Bauinventar und Kantonales Denkmalverzeichnis, Kanton Luzern (Geodatenshop, «Open-By»). Adresse und Baujahr: Kantonales Gebäude- und Wohnungsregister (kGWR). Das Baujahr im Register kann bei alten oder umgebauten Bauten abweichen. '
+      + 'Mehr in der <a href="https://map.geo.lu.ch/kulturgueter/denkmaeler" target="_blank" rel="noopener">Karte des Kantons</a>.';
+    const dd = g => (g.properties.lon - p.lon) ** 2 + ((g.properties.lat - p.lat) * 1.5) ** 2;
+    const near = ALL.filter(g => g !== f && shown(g.properties)).sort((a, z) => dd(a) - dd(z)).slice(0, 8);
+    document.getElementById('dNear').innerHTML = near.map(g => card(g.properties)).join('');
     sheet.scrollTop = 0; sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
   }
+  document.getElementById('dNear').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) open(c.dataset.id); });
   document.getElementById('close').onclick = () => { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); };
 
-  // --- Filter, Orte, Suche
-  document.getElementById('chips').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    document.querySelectorAll('#chips button').forEach(x => x.classList.toggle('on', x === b));
-    filt = b.dataset.f; applyFilter();
+  // ---------- Filter
+  const openFilter = on => { app.classList.toggle('filter-open', on); document.getElementById('fsheet').setAttribute('aria-hidden', String(!on)); };
+  document.getElementById('filterBtn').onclick = () => openFilter(true);
+  document.getElementById('fdone').onclick = () => openFilter(false);
+  document.getElementById('scrim').onclick = () => openFilter(false);
+  document.getElementById('fsheet').addEventListener('click', e => {
+    const b = e.target.closest('.seg button'); if (!b) return;
+    const seg = b.parentElement, k = seg.dataset.k, v = b.dataset.v;
+    seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    if (k === 'bew') fBew = v; else if (k === 'kdv') fKdv = v; else { mode = v; legend(); }
+    applyFilter();
   });
+
+  // ---------- Tabs
+  document.getElementById('tabMap').onclick = () => { app.classList.remove('tab-tours'); tabs('tabMap'); };
+  document.getElementById('tabTours').onclick = () => { app.classList.add('tab-tours'); tabs('tabTours'); };
+  const tabs = id => document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === id));
+
+  // ---------- Testgebiet, Suche
   document.getElementById('places').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     document.querySelectorAll('#places button').forEach(x => x.classList.toggle('on', x === b));
-    gem = b.dataset.g;
-    if (gem === 'Luzern') map.flyTo({ center: [8.3093, 47.0502], zoom: 15, duration: 1400 });
+    if (b.dataset.g === 'Luzern') map.flyTo({ center: [8.3093, 47.0502], zoom: 15.5, duration: 1400 });
     else map.flyTo({ center: [8.1920, 47.1356], zoom: 16, duration: 1400 });
   });
-  
+  const q = document.getElementById('q'), hits = document.getElementById('hits');
+  q.addEventListener('search', () => { if (!q.value) hits.hidden = true; });
   q.addEventListener('input', () => {
     const s = q.value.trim().toLowerCase();
     if (s.length < 2) { hits.hidden = true; return; }
     const r = ALL.filter(f => [f.properties.name, f.properties.typ, f.properties.adr, f.properties.gbez].join(' ').toLowerCase().includes(s)).slice(0, 12);
-    hits.innerHTML = r.length ? r.map(f => `<button data-id="${esc(f.properties.id)}">${esc(titleOf(f.properties))}<small>${esc([f.properties.name ? f.properties.adr : '', f.properties.gem, BEW[f.properties.bew]].filter(Boolean).join(' · '))}</small></button>`).join('')
-      : '<div class="empty">Nichts gefunden.</div>';
+    hits.innerHTML = r.length ? r.map(f => `<button type="button" data-id="${esc(f.properties.id)}">${esc(titleOf(f.properties))}<small>${esc([f.properties.name ? f.properties.adr : '', f.properties.gem, BEW[f.properties.bew]].filter(Boolean).join(' · '))}</small></button>`).join('')
+      : '<div class="empty" style="padding:12px 14px">Nichts gefunden.</div>';
     hits.hidden = false;
   });
   hits.addEventListener('click', e => {
