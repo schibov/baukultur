@@ -223,7 +223,7 @@
   const card = p => {
     const sub = [p.name || p.gbez ? p.typ : p.typ || p.kat, yearTxt(p)].filter(Boolean).join(' · ');
     const c = colOf(p);
-    return `<button type="button" class="card" data-id="${esc(p.id)}"><div class="th${LIGHT.has(c) ? ' lt' : ''}" style="background:${c}">${ICON[p.kind]}</div>
+    return `<button type="button" class="card" data-id="${esc(p.id)}"><div class="th${LIGHT.has(c) ? ' lt' : ''}" style="background:${c}">${ICON[p.kind]}<img loading="lazy" decoding="async" alt="" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="this.remove()"></div>
       <div class="meta">${esc(BEW[p.bew])}${p.kdv ? ' · KDV' : ''}</div><h4>${esc(titleOf(p))}</h4><p>${esc(sub)}</p></button>`;
   };
   const shown = p => passes(p) && existed(p);
