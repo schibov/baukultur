@@ -1,6 +1,6 @@
 # Was steht denn da? – Luzerner Baukultur entdecken
 
-Prototyp einer Web-App zum Bauinventar des Kantons Luzern (Stadt Luzern und Sempach).
+Prototyp einer Web-App zum Bauinventar des Kantons Luzern (ganzer Kanton Luzern).
 
 - Daten: Bauinventar, Kantonales Denkmalverzeichnis und Baugruppen, Kanton Luzern (Geodatenshop, Open-By); Adresse und Baujahr aus dem kantonalen Gebäude- und Wohnungsregister (kGWR), öffentlich.
 - Karten: © swisstopo (Base Map, Landeskarte, Siegfried- und Dufourkarte).

@@ -70,8 +70,6 @@
     center: [8.3093, 47.0502], zoom: 15.5, maxZoom: 19, minZoom: 10, attributionControl: false
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© swisstopo · Daten: Kanton Luzern, Bauinventar/Denkmalverzeichnis und kGWR (Open-By)' }), 'bottom-left');
-  document.getElementById('zIn').onclick = () => map.zoomIn();
-  document.getElementById('zOut').onclick = () => map.zoomOut();
 
   // Pins wie im Mockup: Tropfen mit Kategorie-Icon, auf Canvas gezeichnet (keine Schriftdateien nötig)
   const iconImg = {};
@@ -180,12 +178,13 @@
   const YEARS = ['heute']; for (let y = 2020; y >= 1500; y -= 10) YEARS.push(y);
   const ws = document.getElementById('wheelScroll');
   ws.innerHTML = YEARS.map((y, i) => `<button type="button" data-i="${i}">${y === 'heute' ? 'Heute' : y}</button>`).join('');
-  let wIdx = 0, wRaf = 0;
+  let wIdx = 0, wRaf = 0, fT = 0;
   const setYearIdx = i => {
     i = Math.max(0, Math.min(YEARS.length - 1, i)); if (i === wIdx) return;
     wIdx = i; const y = YEARS[i]; year = y === 'heute' ? null : y;
     ws.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i));
-    applyFilter(); legend(); setHist();
+    legend(); setHist();
+    clearTimeout(fT); fT = setTimeout(applyFilter, 90);
   };
   ws.querySelector('button').classList.add('on');
   ws.addEventListener('scroll', () => {
@@ -245,7 +244,7 @@
   const locBtn = document.getElementById('locBtn'), toast = document.getElementById('toast');
   let toastT = 0, watchId = null, firstFix = true;
   const say = t => { toast.textContent = t; toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => toast.hidden = true, 4500); };
-  const inArea = (lon, lat) => (lon > 8.19 && lon < 8.40 && lat > 46.99 && lat < 47.10) || (lon > 8.15 && lon < 8.23 && lat > 47.11 && lat < 47.16);
+  const inArea = (lon, lat) => lon > 7.83 && lon < 8.52 && lat > 46.77 && lat < 47.29;
   function showMe(lon, lat, acc) {
     const pt = { type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { acc: acc || 30 } };
     if (!map.getSource('me')) {
@@ -266,7 +265,7 @@
       if (firstFix) {
         firstFix = false;
         map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 17), duration: 1400 });
-        if (!inArea(lon, lat)) say('Du bist ausserhalb des Testgebiets. Gebäude gibt es im Prototyp nur in Luzern und Sempach.');
+        if (!inArea(lon, lat)) say('Du bist ausserhalb des Kantons Luzern. Die App zeigt nur Gebäude im Kanton.');
       }
     }, err => {
       locBtn.classList.remove('busy', 'on');
@@ -287,7 +286,7 @@
     document.getElementById('heroIc').innerHTML = ICON[p.kind];
     document.getElementById('dEyebrow').textContent = BEW[p.bew] + (p.kdv ? ' · Denkmalverzeichnis' : '');
     document.getElementById('dTitle').textContent = titleOf(p);
-    document.getElementById('dSub').textContent = (p.name || p.gbez) && p.adr ? p.adr + ', ' + (p.plz ? p.plz + ' ' : '') + p.gem : (p.plz ? p.plz + ' ' : '') + p.gem;
+    document.getElementById('dSub').textContent = ((p.name || p.gbez) && p.adr ? p.adr + ', ' : '') + (p.plz && p.plz.includes(p.gem) ? p.plz : (p.plz ? p.plz + ', ' : '') + p.gem);
     document.getElementById('dChips').innerHTML = [['Baugattung', p.typ], ['Baujahr', yearTxt(p)], ['Kategorie', p.kat], ['Bewertung', BEW[p.bew]]]
       .filter(x => x[1]).map(([k, v]) => `<div class="chip"><span>${k}</span>${esc(v)}</div>`).join('');
     const bg = document.getElementById('dBagr');
@@ -320,13 +319,7 @@
   document.getElementById('tabTours').onclick = () => { app.classList.add('tab-tours'); tabs('tabTours'); };
   const tabs = id => document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === id));
 
-  // ---------- Testgebiet, Suche
-  document.getElementById('places').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    document.querySelectorAll('#places button').forEach(x => x.classList.toggle('on', x === b));
-    if (b.dataset.g === 'Luzern') map.flyTo({ center: [8.3093, 47.0502], zoom: 15.5, duration: 1400 });
-    else map.flyTo({ center: [8.1920, 47.1356], zoom: 16, duration: 1400 });
-  });
+  // ---------- Suche
   const q = document.getElementById('q'), hits = document.getElementById('hits');
   q.addEventListener('search', () => { if (!q.value) hits.hidden = true; });
   q.addEventListener('input', () => {
