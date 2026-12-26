@@ -241,6 +241,40 @@
   }
   row.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) open(c.dataset.id); });
 
+  // ---------- Mein Standort
+  const locBtn = document.getElementById('locBtn'), toast = document.getElementById('toast');
+  let toastT = 0, watchId = null, firstFix = true;
+  const say = t => { toast.textContent = t; toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => toast.hidden = true, 4500); };
+  const inArea = (lon, lat) => (lon > 8.19 && lon < 8.40 && lat > 46.99 && lat < 47.10) || (lon > 8.15 && lon < 8.23 && lat > 47.11 && lat < 47.16);
+  function showMe(lon, lat, acc) {
+    const pt = { type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { acc: acc || 30 } };
+    if (!map.getSource('me')) {
+      map.addSource('me', { type: 'geojson', data: pt });
+      map.addLayer({ id: 'me-acc', type: 'circle', source: 'me', paint: { 'circle-color': '#FF6B1A', 'circle-opacity': 0.12,
+        'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, ['/', ['get', 'acc'], 150], 20, ['*', ['get', 'acc'], 6.8]] } });
+      map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: { 'circle-color': '#FF6B1A', 'circle-radius': 7, 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } });
+    } else map.getSource('me').setData(pt);
+  }
+  locBtn.onclick = () => {
+    if (!navigator.geolocation) { say('Dieses Gerät gibt keinen Standort an.'); return; }
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; locBtn.classList.remove('on'); return; }
+    locBtn.classList.add('busy'); firstFix = true;
+    watchId = navigator.geolocation.watchPosition(pos => {
+      const { longitude: lon, latitude: lat, accuracy } = pos.coords;
+      locBtn.classList.remove('busy'); locBtn.classList.add('on');
+      showMe(lon, lat, accuracy);
+      if (firstFix) {
+        firstFix = false;
+        map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 17), duration: 1400 });
+        if (!inArea(lon, lat)) say('Du bist ausserhalb des Testgebiets. Gebäude gibt es im Prototyp nur in Luzern und Sempach.');
+      }
+    }, err => {
+      locBtn.classList.remove('busy', 'on');
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null;
+      say(err.code === 1 ? 'Standort nicht freigegeben. Du kannst ihn in den Einstellungen des Browsers erlauben.' : 'Standort nicht gefunden. Bitte nochmals versuchen.');
+    }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 });
+  };
+
   // ---------- Menüs ein-/ausblenden
   document.getElementById('cleanBtn').onclick = () => { app.classList.toggle('clean'); hits.hidden = true; };
 

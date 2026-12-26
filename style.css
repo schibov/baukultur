@@ -58,6 +58,11 @@ button{font:inherit;color:inherit}
 .zoom{display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 6px 18px -6px rgba(0,0,0,.28);overflow:hidden;width:48px}
 .zoom button{border:0;background:none;height:44px;font-size:22px;font-weight:500;cursor:pointer}
 .zoom button+button{border-top:1px solid var(--line)}
+.loc-btn{width:48px;height:48px;border-radius:14px;border:0;background:#fff;box-shadow:0 6px 18px -6px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink)}
+.loc-btn.on{color:var(--orange-t)}
+.loc-btn.busy svg{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + 130px);z-index:25;background:var(--ink);color:#fff;font-size:13px;font-weight:600;line-height:1.35;padding:10px 14px;border-radius:12px;max-width:300px;text-align:center;box-shadow:0 8px 24px -8px rgba(0,0,0,.4)}
 .time-cap{font-size:9.5px;line-height:1.15;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-align:center;text-shadow:var(--glow);margin-top:4px}
 .wheel{position:relative;width:72px;height:132px;border-radius:20px;background:#fff;box-shadow:0 6px 18px -6px rgba(0,0,0,.28);overflow:hidden}
 .wheel::after{content:'';position:absolute;left:7px;right:7px;top:46px;height:40px;border-radius:12px;background:rgba(255,107,26,.10);border:1.5px solid var(--orange);pointer-events:none}
