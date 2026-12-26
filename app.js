@@ -146,6 +146,7 @@
     map.on('dragstart', () => { hits.hidden = true; setResults(false); });
     applyFilter();
     legend();
+    loadYears();
   }
 
   function applyFilter() {
@@ -292,6 +293,26 @@
       window[cb] = d => { cleanup(); res(d); };
       s.onerror = () => { cleanup(); rej(new Error('load')); };
       s.src = url + '&callback=' + cb; document.head.appendChild(s);
+    });
+  }
+  // Baujahre der Denkmalpflege für alle Objekte: einmal laden, eine Woche auf dem Gerät merken
+  const YEARS_KEY = 'dpYears-v1', WEEK = 7 * 864e5;
+  function applyYears(d) {
+    let n = 0;
+    ALL.forEach(f => { const p = f.properties, y = d[p.id]; if (y) { if (p.bjReg === undefined) p.bjReg = p.bj || null; p.bj = y; p.band = band(p); n++; } });
+    if (n) { applyFilter(); legend(); }
+    return n;
+  }
+  function loadYears() {
+    try { const c = JSON.parse(localStorage.getItem(YEARS_KEY) || 'null'); if (c && Date.now() - c.t < WEEK) { applyYears(c.d); return; } } catch (e) {}
+    const q = l => jsonp(`${DP_URL}${l}/query?where=BAUJAHR%3E0&outFields=OBJE_ID,BAUJAHR&returnGeometry=false&f=json`, 30000);
+    Promise.allSettled([12, 10, 11].map(q)).then(rs => {
+      const d = {};
+      rs.forEach(r => { if (r.status === 'fulfilled' && r.value && r.value.features) r.value.features.forEach(ft => {
+        const a = ft.attributes; if (a.OBJE_ID && a.BAUJAHR) d[a.OBJE_ID.replace(/[{}]/g, '').toUpperCase()] = a.BAUJAHR; }); });
+      if (!Object.keys(d).length) return;
+      applyYears(d);
+      try { localStorage.setItem(YEARS_KEY, JSON.stringify({ t: Date.now(), d })); } catch (e) {}
     });
   }
   function fetchDP(p) {
