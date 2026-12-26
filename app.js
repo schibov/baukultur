@@ -369,13 +369,15 @@
   function loadWD(f) {
     const p = f.properties, img = document.getElementById('heroImg'), cr = document.getElementById('heroCredit'), wp = document.getElementById('dWp');
     img.hidden = true; cr.hidden = true; wp.hidden = true; document.getElementById('heroTag').hidden = false;
+    const tag = document.getElementById('heroTag'); tag.textContent = 'Foto wird gesucht …';
     fetchWD(f).then(r => {
-      if (openId !== p.id || !r) return;
+      if (openId !== p.id) return;
+      if (!r) { tag.textContent = 'Kein passendes Foto auf Commons'; return; }
       img.onload = () => { if (openId !== p.id) return; img.hidden = false; document.getElementById('heroTag').hidden = true;
         cr.innerHTML = `Foto: ${esc(r.artist || 'unbekannt')}${r.lic ? ', ' + esc(r.lic) : ''}, <a href="${esc(r.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`; cr.hidden = false; };
       img.src = r.src;
       if (r.wp) { wp.href = r.wp; wp.hidden = false; }
-    }).catch(() => {});
+    }).catch(() => { if (openId === p.id) document.getElementById('heroTag').textContent = 'Fotosuche fehlgeschlagen'; });
   }
   function open(id) {
     const f = byId[id]; if (!f) return; const p = f.properties; openId = id;
