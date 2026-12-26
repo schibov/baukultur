@@ -344,7 +344,7 @@
         document.getElementById('heroCredit').hidden = true; const tag = document.getElementById('heroTag'); tag.hidden = false; tag.textContent = 'Foto folgt';
       }
       loadLinks(p, dp.STR_NAME || '');
-      if (dp.WUERDIGUNG) { w.className = ''; w.textContent = dp.WUERDIGUNG.trim(); ws.textContent = 'Quelle: Denkmalpflege Kanton Luzern, Bauinventar'; }
+      if (dp.WUERDIGUNG) { w.className = ''; w.textContent = dp.WUERDIGUNG.trim(); ws.textContent = 'Denkmalpflege Kanton Luzern'; }
       else { w.className = 'wait'; w.textContent = 'Für dieses Objekt ist keine Würdigung erfasst.'; }
       const inv = document.getElementById('dInv');
       if (dp.INVENT) { inv.hidden = false; inv.textContent = 'Verzeichnet in: ' + dp.INVENT.split(';').map(s => s.split(' / ')[0].trim()).join(', '); } else inv.hidden = true;
@@ -434,7 +434,7 @@
     loadDP(p);
     const bg = document.getElementById('dBagr');
     if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.innerHTML = `Teil der Baugruppe <b>«${esc(BAGR[p.bagr])}»</b>`; } else bg.hidden = true;
-    document.getElementById('dSrc').innerHTML = 'Würdigung, Baujahr und Epoche: Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal). Objekte und Bewertung: Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»). Adresse: Kantonales Gebäude- und Wohnungsregister (kGWR). '
+    document.getElementById('dSrc').innerHTML = '<b>Würdigung, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Weiterführende Links:</b> Kulturgüterschutz-Inventar des Bundes (bei gleicher Adresse), Wikipedia und HLS über die KGS-Nummer (Wikidata).<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
       + 'Mehr in der <a href="https://map.geo.lu.ch/kulturgueter/denkmaeler" target="_blank" rel="noopener">Karte des Kantons</a>.';
     const dd = g => (g.properties.lon - p.lon) ** 2 + ((g.properties.lat - p.lat) * 1.5) ** 2;
     const near = ALL.filter(g => g !== f && shown(g.properties)).sort((a, z) => dd(a) - dd(z)).slice(0, 8);

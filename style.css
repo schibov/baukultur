@@ -169,3 +169,9 @@ button{font:inherit;color:inherit}
 .near::-webkit-scrollbar{display:none}
 .near .card{flex-basis:150px;box-shadow:none;border:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#mosaic .tile{opacity:1}}
+
+.srcbox{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
+.srcbox summary{display:flex;align-items:center;gap:7px;list-style:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--muted)}
+.srcbox summary::-webkit-details-marker{display:none}
+.srcbox[open] summary{margin-bottom:8px}
+.lsrc{display:none}
