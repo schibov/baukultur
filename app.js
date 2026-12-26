@@ -279,19 +279,66 @@
 
   // ---------- Detail
   const sheet = document.getElementById('sheet');
+  // Würdigung, Baujahr, Epoche: live aus dem öffentlichen Dienst der Webkarte Kulturgüter (Kanton Luzern)
+  const DP_URL = 'https://svc.geo.lu.ch/geoshare2/rest/services/managed/WKKULDEN_COL_V1_MP/MapServer/';
+  const DP_LAYERS = { Polygon: 12, MultiPolygon: 12, Point: 10, LineString: 11, MultiLineString: 11 };
+  const dpCache = {};
+  let dpSeq = 0;
+  function jsonp(url, ms) {
+    return new Promise((res, rej) => {
+      const cb = '__dp' + (++dpSeq), s = document.createElement('script');
+      const t = setTimeout(() => { cleanup(); rej(new Error('timeout')); }, ms);
+      const cleanup = () => { clearTimeout(t); delete window[cb]; s.remove(); };
+      window[cb] = d => { cleanup(); res(d); };
+      s.onerror = () => { cleanup(); rej(new Error('load')); };
+      s.src = url + '&callback=' + cb; document.head.appendChild(s);
+    });
+  }
+  function fetchDP(p) {
+    if (dpCache[p.id]) return Promise.resolve(dpCache[p.id]);
+    const lyr = DP_LAYERS[p.g] ?? 12;
+    const q = `${DP_URL}${lyr}/query?where=${encodeURIComponent("OBJE_ID='{" + p.id.toUpperCase() + "}'")}`
+      + '&outFields=WUERDIGUNG,BAUJAHR,PRAEZISIERUNG,STR_NAME,INVENT,BAGR_NAME&returnGeometry=false&f=json';
+    return jsonp(q, 8000).then(d => {
+      const a = d && d.features && d.features[0] ? d.features[0].attributes : {};
+      dpCache[p.id] = a; return a;
+    });
+  }
+  function chips(p, dp) {
+    const bj = dp && (dp.PRAEZISIERUNG || dp.BAUJAHR) ? String(dp.PRAEZISIERUNG || dp.BAUJAHR) : yearTxt(p);
+    document.getElementById('dChips').innerHTML = [['Baugattung', p.typ], ['Baujahr', bj], ['Kategorie', p.kat], ['Bewertung', BEW[p.bew]]]
+      .filter(x => x[1]).map(([k, v]) => `<div class="chip"><span>${k}</span>${esc(v)}</div>`).join('');
+  }
+  let openId = null;
+  function loadDP(p) {
+    const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc');
+    w.className = 'wait'; w.textContent = 'Würdigung wird geladen …'; ws.textContent = '';
+    fetchDP(p).then(dp => {
+      if (openId !== p.id) return;
+      chips(p, dp);
+      if (dp.STR_NAME && !(p.name || p.gbez)) document.getElementById('dTitle').textContent = dp.STR_NAME;
+      if (dp.WUERDIGUNG) { w.className = ''; w.textContent = dp.WUERDIGUNG.trim(); ws.textContent = 'Quelle: Denkmalpflege Kanton Luzern, Bauinventar'; }
+      else { w.className = 'wait'; w.textContent = 'Für dieses Objekt ist keine Würdigung erfasst.'; }
+      const inv = document.getElementById('dInv');
+      if (dp.INVENT) { inv.hidden = false; inv.textContent = 'Verzeichnet in: ' + dp.INVENT.split(';').map(s => s.split(' / ')[0].trim()).join(', '); } else inv.hidden = true;
+    }).catch(() => {
+      if (openId !== p.id) return;
+      w.className = 'wait'; w.textContent = 'Würdigung konnte nicht geladen werden. Bitte später nochmals versuchen.';
+    });
+  }
   function open(id) {
-    const f = byId[id]; if (!f) return; const p = f.properties;
+    const f = byId[id]; if (!f) return; const p = f.properties; openId = id;
     const c = colOf(p), hero = document.getElementById('hero');
     hero.style.background = c; hero.classList.toggle('lt', LIGHT.has(c));
     document.getElementById('heroIc').innerHTML = ICON[p.kind];
     document.getElementById('dEyebrow').textContent = BEW[p.bew] + (p.kdv ? ' · Denkmalverzeichnis' : '');
     document.getElementById('dTitle').textContent = titleOf(p);
     document.getElementById('dSub').textContent = ((p.name || p.gbez) && p.adr ? p.adr + ', ' : '') + (p.plz && p.plz.includes(p.gem) ? p.plz : (p.plz ? p.plz + ', ' : '') + p.gem);
-    document.getElementById('dChips').innerHTML = [['Baugattung', p.typ], ['Baujahr', yearTxt(p)], ['Kategorie', p.kat], ['Bewertung', BEW[p.bew]]]
-      .filter(x => x[1]).map(([k, v]) => `<div class="chip"><span>${k}</span>${esc(v)}</div>`).join('');
+    chips(p, null);
+    loadDP(p);
     const bg = document.getElementById('dBagr');
     if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.innerHTML = `Teil der Baugruppe <b>«${esc(BAGR[p.bagr])}»</b>`; } else bg.hidden = true;
-    document.getElementById('dSrc').innerHTML = 'Bauinventar und Kantonales Denkmalverzeichnis, Kanton Luzern (Geodatenshop, «Open-By»). Adresse und Baujahr: Kantonales Gebäude- und Wohnungsregister (kGWR). Das Baujahr im Register kann bei alten oder umgebauten Bauten abweichen. '
+    document.getElementById('dSrc').innerHTML = 'Würdigung, Baujahr und Epoche: Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal). Objekte und Bewertung: Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»). Adresse: Kantonales Gebäude- und Wohnungsregister (kGWR). '
       + 'Mehr in der <a href="https://map.geo.lu.ch/kulturgueter/denkmaeler" target="_blank" rel="noopener">Karte des Kantons</a>.';
     const dd = g => (g.properties.lon - p.lon) ** 2 + ((g.properties.lat - p.lat) * 1.5) ** 2;
     const near = ALL.filter(g => g !== f && shown(g.properties)).sort((a, z) => dd(a) - dd(z)).slice(0, 8);
