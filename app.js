@@ -298,7 +298,7 @@
     if (dpCache[p.id]) return Promise.resolve(dpCache[p.id]);
     const lyr = DP_LAYERS[p.g] ?? 12;
     const q = `${DP_URL}${lyr}/query?where=${encodeURIComponent("OBJE_ID='{" + p.id.toUpperCase() + "}'")}`
-      + '&outFields=WUERDIGUNG,BAUJAHR,PRAEZISIERUNG,STR_NAME,INVENT,BAGR_NAME&returnGeometry=false&f=json';
+      + '&outFields=WUERDIGUNG,BAUJAHR,PRAEZISIERUNG,STR_NAME,ORT_NAME,INVENT,BAGR_NAME&returnGeometry=false&f=json';
     return jsonp(q, 8000).then(d => {
       const a = d && d.features && d.features[0] ? d.features[0].attributes : {};
       dpCache[p.id] = a; return a;
@@ -317,6 +317,7 @@
       if (openId !== p.id) return;
       chips(p, dp);
       if (dp.STR_NAME && !(p.name || p.gbez)) document.getElementById('dTitle').textContent = dp.STR_NAME;
+      if (dp.STR_NAME && (p.name || p.gbez)) document.getElementById('dSub').textContent = dp.STR_NAME + ', ' + (p.plz || dp.ORT_NAME || p.gem);
       if (dp.WUERDIGUNG) { w.className = ''; w.textContent = dp.WUERDIGUNG.trim(); ws.textContent = 'Quelle: Denkmalpflege Kanton Luzern, Bauinventar'; }
       else { w.className = 'wait'; w.textContent = 'Für dieses Objekt ist keine Würdigung erfasst.'; }
       const inv = document.getElementById('dInv');
@@ -325,6 +326,56 @@
       if (openId !== p.id) return;
       w.className = 'wait'; w.textContent = 'Würdigung konnte nicht geladen werden. Bitte später nochmals versuchen.';
     });
+  }
+  // Fotos und Wikipedia-Link: live über Wikidata und Wikimedia Commons, streng zugeordnet
+  const wdCache = {};
+  const inRing = (pt, ring) => { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) ins = !ins; } return ins; };
+  const inGeom = (pt, g) => g.type === 'Polygon' ? inRing(pt, g.coordinates[0])
+    : g.type === 'MultiPolygon' ? g.coordinates.some(pg => inRing(pt, pg[0])) : false;
+  const meters = (a, b) => Math.hypot((a[0] - b[0]) * 75900, (a[1] - b[1]) * 111200);
+  const words = s => (s || '').toLowerCase().replace(/[^a-zäöüéè0-9 ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !['haus', 'luzern', 'ehem', 'kirche'].includes(w));
+  const nameMatch = (a, b) => { const A = words(a), B = new Set(words(b)); return A.some(w => B.has(w)); };
+  const stripHtml = s => { const d = document.createElement('div'); d.innerHTML = s || ''; return d.textContent.trim(); };
+  function fetchWD(f) {
+    const p = f.properties;
+    if (p.id in wdCache) return Promise.resolve(wdCache[p.id]);
+    const q = `SELECT ?item ?itemLabel ?coord ?img ?wp WHERE { SERVICE wikibase:around { ?item wdt:P625 ?coord . bd:serviceParam wikibase:center "Point(${p.lon} ${p.lat})"^^geo:wktLiteral . bd:serviceParam wikibase:radius "0.08" . } ?item wdt:P18 ?img . OPTIONAL { ?wp schema:about ?item ; schema:isPartOf <https://de.wikipedia.org/> } SERVICE wikibase:label { bd:serviceParam wikibase:language "de,en" } } LIMIT 30`;
+    return fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' } })
+      .then(r => r.json()).then(d => {
+        const hits = d.results.bindings.map(b => {
+          const m = /Point\(([-\d.]+) ([-\d.]+)\)/.exec(b.coord.value); if (!m) return null;
+          const pt = [+m[1], +m[2]];
+          return { label: b.itemLabel ? b.itemLabel.value : '', pt, img: b.img.value, wp: b.wp ? b.wp.value : '', item: b.item.value };
+        }).filter(Boolean).filter(h => {
+          const g = f.geometry;
+          if (g.type === 'Polygon' || g.type === 'MultiPolygon') return inGeom(h.pt, g) || (p.name && meters(h.pt, [p.lon, p.lat]) <= 25 && nameMatch(p.name, h.label));
+          return meters(h.pt, [p.lon, p.lat]) <= 15 && nameMatch(p.name || p.typ, h.label);
+        }).sort((a, b) => meters(a.pt, [p.lon, p.lat]) - meters(b.pt, [p.lon, p.lat]));
+        const h = hits[0] || null;
+        if (!h) { wdCache[p.id] = null; return null; }
+        const file = decodeURIComponent(h.img.split('/Special:FilePath/')[1] || '').replace(/_/g, ' ');
+        const api = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=900&titles=' + encodeURIComponent('File:' + file);
+        return fetch(api).then(r => r.json()).then(c => {
+          const pg = Object.values(c.query.pages)[0], ii = pg.imageinfo && pg.imageinfo[0];
+          if (!ii) { wdCache[p.id] = null; return null; }
+          const md = ii.extmetadata || {};
+          const res = { src: ii.thumburl || ii.url, page: ii.descriptionurl, artist: stripHtml(md.Artist && md.Artist.value), lic: md.LicenseShortName ? md.LicenseShortName.value : '', wp: h.wp };
+          wdCache[p.id] = res; return res;
+        });
+      });
+  }
+  function loadWD(f) {
+    const p = f.properties, img = document.getElementById('heroImg'), cr = document.getElementById('heroCredit'), wp = document.getElementById('dWp');
+    img.hidden = true; cr.hidden = true; wp.hidden = true; document.getElementById('heroTag').hidden = false;
+    fetchWD(f).then(r => {
+      if (openId !== p.id || !r) return;
+      img.onload = () => { if (openId !== p.id) return; img.hidden = false; document.getElementById('heroTag').hidden = true;
+        cr.innerHTML = `Foto: ${esc(r.artist || 'unbekannt')}${r.lic ? ', ' + esc(r.lic) : ''}, <a href="${esc(r.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`; cr.hidden = false; };
+      img.src = r.src;
+      if (r.wp) { wp.href = r.wp; wp.hidden = false; }
+    }).catch(() => {});
   }
   function open(id) {
     const f = byId[id]; if (!f) return; const p = f.properties; openId = id;
@@ -335,7 +386,7 @@
     document.getElementById('dTitle').textContent = titleOf(p);
     document.getElementById('dSub').textContent = ((p.name || p.gbez) && p.adr ? p.adr + ', ' : '') + (p.plz && p.plz.includes(p.gem) ? p.plz : (p.plz ? p.plz + ', ' : '') + p.gem);
     chips(p, null);
-    loadDP(p);
+    loadDP(p); loadWD(f);
     const bg = document.getElementById('dBagr');
     if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.innerHTML = `Teil der Baugruppe <b>«${esc(BAGR[p.bagr])}»</b>`; } else bg.hidden = true;
     document.getElementById('dSrc').innerHTML = 'Würdigung, Baujahr und Epoche: Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal). Objekte und Bewertung: Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»). Adresse: Kantonales Gebäude- und Wohnungsregister (kGWR). '
