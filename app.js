@@ -318,7 +318,11 @@
       chips(p, dp);
       if (dp.STR_NAME && !(p.name || p.gbez)) document.getElementById('dTitle').textContent = dp.STR_NAME;
       if (dp.STR_NAME && (p.name || p.gbez)) document.getElementById('dSub').textContent = dp.STR_NAME + ', ' + (p.plz || dp.ORT_NAME || p.gem);
-      if (dp.BILDNUMMER) showPhoto(p, 'https://www.geo.lu.ch/cmi/getimage.php?guid=' + p.id.toUpperCase(), 'Foto: Denkmalpflege Kanton Luzern', 'dp');
+      if (!dp.BILDNUMMER && photoSrc === 'dp') { // kein Foto der Denkmalpflege: zurück auf Commons
+        photoSrc = ''; const img = document.getElementById('heroImg'); img.hidden = true; img.removeAttribute('src');
+        document.getElementById('heroCredit').hidden = true; const tag = document.getElementById('heroTag'); tag.hidden = false; tag.textContent = 'Foto folgt';
+        loadWD(byId[p.id], true);
+      }
       if (dp.WUERDIGUNG) { w.className = ''; w.textContent = dp.WUERDIGUNG.trim(); ws.textContent = 'Quelle: Denkmalpflege Kanton Luzern, Bauinventar'; }
       else { w.className = 'wait'; w.textContent = 'Für dieses Objekt ist keine Würdigung erfasst.'; }
       const inv = document.getElementById('dInv');
@@ -377,10 +381,10 @@
         });
       });
   }
-  function loadWD(f) {
+  function loadWD(f, keep) {
     const p = f.properties, img = document.getElementById('heroImg'), cr = document.getElementById('heroCredit'), wp = document.getElementById('dWp');
-    img.hidden = true; img.removeAttribute('src'); cr.hidden = true; wp.hidden = true; photoSrc = ''; document.getElementById('heroTag').hidden = false;
-    const tag = document.getElementById('heroTag'); tag.textContent = 'Foto wird gesucht …';
+    if (!keep) { img.hidden = true; img.removeAttribute('src'); cr.hidden = true; wp.hidden = true; photoSrc = ''; document.getElementById('heroTag').hidden = false; }
+    const tag = document.getElementById('heroTag'); if (!keep) tag.textContent = 'Foto wird geladen …';
     fetchWD(f).then(r => {
       if (openId !== p.id) return;
       if (!r) { if (!photoSrc) tag.textContent = 'Foto folgt'; return; }
@@ -397,7 +401,9 @@
     document.getElementById('dTitle').textContent = titleOf(p);
     document.getElementById('dSub').textContent = ((p.name || p.gbez) && p.adr ? p.adr + ', ' : '') + (p.plz && p.plz.includes(p.gem) ? p.plz : (p.plz ? p.plz + ', ' : '') + p.gem);
     chips(p, null);
-    loadWD(f); loadDP(p);
+    loadWD(f);
+    showPhoto(p, 'https://www.geo.lu.ch/cmi/getimage.php?guid=' + p.id.toUpperCase(), 'Foto: Denkmalpflege Kanton Luzern', 'dp'); // sofort laden, nicht auf die Abfrage warten
+    loadDP(p);
     const bg = document.getElementById('dBagr');
     if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.innerHTML = `Teil der Baugruppe <b>«${esc(BAGR[p.bagr])}»</b>`; } else bg.hidden = true;
     document.getElementById('dSrc').innerHTML = 'Würdigung, Baujahr und Epoche: Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal). Objekte und Bewertung: Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»). Adresse: Kantonales Gebäude- und Wohnungsregister (kGWR). '
