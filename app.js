@@ -339,11 +339,11 @@
       chips(p, dp);
       if (dp.STR_NAME && !(p.name || p.gbez)) document.getElementById('dTitle').textContent = dp.STR_NAME;
       if (dp.STR_NAME && (p.name || p.gbez)) document.getElementById('dSub').textContent = dp.STR_NAME + ', ' + (p.plz || dp.ORT_NAME || p.gem);
-      if (!dp.BILDNUMMER && photoSrc === 'dp') { // kein Foto der Denkmalpflege: zurück auf Commons
+      if (!dp.BILDNUMMER && photoSrc === 'dp') { // kein Foto der Denkmalpflege
         photoSrc = ''; const img = document.getElementById('heroImg'); img.hidden = true; img.removeAttribute('src');
         document.getElementById('heroCredit').hidden = true; const tag = document.getElementById('heroTag'); tag.hidden = false; tag.textContent = 'Foto folgt';
-        loadWD(byId[p.id], true);
       }
+      loadLinks(p, dp.STR_NAME || '');
       if (dp.WUERDIGUNG) { w.className = ''; w.textContent = dp.WUERDIGUNG.trim(); ws.textContent = 'Quelle: Denkmalpflege Kanton Luzern, Bauinventar'; }
       else { w.className = 'wait'; w.textContent = 'Für dieses Objekt ist keine Würdigung erfasst.'; }
       const inv = document.getElementById('dInv');
@@ -353,7 +353,7 @@
       w.className = 'wait'; w.textContent = 'Würdigung konnte nicht geladen werden. Bitte später nochmals versuchen.';
     });
   }
-  // Foto anzeigen: Denkmalpflege hat Vorrang vor Commons
+  // Foto der Denkmalpflege
   let photoSrc = '';
   function showPhoto(p, src, creditHtml, kind) {
     if (openId !== p.id || photoSrc === 'dp') return;
@@ -363,55 +363,60 @@
     img.onerror = () => { if (openId !== p.id || photoSrc !== kind) return; photoSrc = ''; tag.textContent = 'Foto nicht verfügbar'; };
     img.src = src;
   }
-  // Fotos und Wikipedia-Link: live über Wikidata und Wikimedia Commons, streng zugeordnet
-  const wdCache = {};
-  const inRing = (pt, ring) => { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) ins = !ins; } return ins; };
-  const inGeom = (pt, g) => g.type === 'Polygon' ? inRing(pt, g.coordinates[0])
-    : g.type === 'MultiPolygon' ? g.coordinates.some(pg => inRing(pt, pg[0])) : false;
-  const meters = (a, b) => Math.hypot((a[0] - b[0]) * 75900, (a[1] - b[1]) * 111200);
-  const words = s => (s || '').toLowerCase().replace(/[^a-zäöüéè0-9 ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !['haus', 'luzern', 'ehem', 'kirche'].includes(w));
-  const nameMatch = (a, b) => { const A = words(a), B = new Set(words(b)); return A.some(w => B.has(w)); };
-  const stripHtml = s => { const d = document.createElement('div'); d.innerHTML = s || ''; return d.textContent.trim(); };
-  function fetchWD(f) {
-    const p = f.properties;
-    if (p.id in wdCache) return Promise.resolve(wdCache[p.id]);
-    const q = `SELECT ?item ?itemLabel ?coord ?img ?wp WHERE { SERVICE wikibase:around { ?item wdt:P625 ?coord . bd:serviceParam wikibase:center "Point(${p.lon} ${p.lat})"^^geo:wktLiteral . bd:serviceParam wikibase:radius "0.08" . } ?item wdt:P18 ?img . OPTIONAL { ?wp schema:about ?item ; schema:isPartOf <https://de.wikipedia.org/> } SERVICE wikibase:label { bd:serviceParam wikibase:language "de,en" } } LIMIT 30`;
-    return fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' } })
-      .then(r => r.json()).then(d => {
-        const hits = d.results.bindings.map(b => {
-          const m = /Point\(([-\d.]+) ([-\d.]+)\)/.exec(b.coord.value); if (!m) return null;
-          const pt = [+m[1], +m[2]];
-          return { label: b.itemLabel ? b.itemLabel.value : '', pt, img: b.img.value, wp: b.wp ? b.wp.value : '', item: b.item.value };
-        }).filter(Boolean).filter(h => {
-          const g = f.geometry;
-          if (g.type === 'Polygon' || g.type === 'MultiPolygon') return inGeom(h.pt, g) || (p.name && meters(h.pt, [p.lon, p.lat]) <= 25 && nameMatch(p.name, h.label));
-          return meters(h.pt, [p.lon, p.lat]) <= 15 && nameMatch(p.name || p.typ, h.label);
-        }).sort((a, b) => meters(a.pt, [p.lon, p.lat]) - meters(b.pt, [p.lon, p.lat]));
-        const h = hits[0] || null;
-        if (!h) { wdCache[p.id] = null; return null; }
-        const file = decodeURIComponent(h.img.split('/Special:FilePath/')[1] || '').replace(/_/g, ' ');
-        const api = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=900&titles=' + encodeURIComponent('File:' + file);
-        return fetch(api).then(r => r.json()).then(c => {
-          const pg = Object.values(c.query.pages)[0], ii = pg.imageinfo && pg.imageinfo[0];
-          if (!ii) { wdCache[p.id] = null; return null; }
-          const md = ii.extmetadata || {};
-          const res = { src: ii.thumburl || ii.url, page: ii.descriptionurl, artist: stripHtml(md.Artist && md.Artist.value), lic: md.LicenseShortName ? md.LicenseShortName.value : '', wp: h.wp };
-          wdCache[p.id] = res; return res;
-        });
-      });
+  // Weiterführende Links – fehlerfreie Regel (26.12.): nur über exakte Angaben und Nummern.
+  // Stufe 2: KGS-Inventar des Bundes, gleiche Gemeinde + exakt gleiche Adresse, nur Bauwerke.
+  // Stufe 3: Wikidata/HLS nur über die KGS-Nummer (Wikidata P381). Keine Zuordnung nach Lage oder Namen.
+  // Bewusste Kompromisse siehe Projektdatei «Regeln_und_Kompromisse_Baukultur-App.md».
+  const normAdr = s => (s || '').toLowerCase().replace(/str\.(?=\s|$)/g, 'strasse').replace(/\s+/g, ' ').trim();
+  const kgsCache = {};
+  function fetchKGS(p, adr) {
+    if (p.id in kgsCache) return Promise.resolve(kgsCache[p.id]);
+    const d = 0.0012, ext = [p.lon - d, p.lat - d, p.lon + d, p.lat + d].join(',');
+    const u = 'https://api3.geo.admin.ch/rest/services/api/MapServer/identify?geometryType=esriGeometryPoint&geometry=' + p.lon + ',' + p.lat
+      + '&imageDisplay=400,400,96&mapExtent=' + ext + '&tolerance=60&layers=all:ch.babs.kulturgueter&returnGeometry=false&sr=4326&lang=de';
+    return fetch(u).then(r => r.json()).then(j => {
+      const want = normAdr(adr);
+      const hit = (j.results || []).map(r => r.attributes).find(a => a && a.gemeinde === p.gem
+        && !/^(Sammlungen|Archäologie)/.test(a.objektart_de_list || '')
+        && (a.adresse_list || '').split(/[;,]\s*(?=\D)/).some(x => normAdr(x) === want));
+      kgsCache[p.id] = hit || null; return kgsCache[p.id];
+    });
   }
-  function loadWD(f, keep) {
-    const p = f.properties, img = document.getElementById('heroImg'), cr = document.getElementById('heroCredit'), wp = document.getElementById('dWp');
-    if (!keep) { img.hidden = true; img.removeAttribute('src'); cr.hidden = true; wp.hidden = true; photoSrc = ''; document.getElementById('heroTag').hidden = false; }
-    const tag = document.getElementById('heroTag'); if (!keep) tag.textContent = 'Foto wird geladen …';
-    fetchWD(f).then(r => {
-      if (openId !== p.id) return;
-      if (!r) { if (!photoSrc) tag.textContent = 'Foto folgt'; return; }
-      showPhoto(p, r.src, `Foto: ${esc(r.artist || 'unbekannt')}${r.lic ? ', ' + esc(r.lic) : ''}, <a href="${esc(r.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`, 'wd');
-      if (r.wp) { wp.href = r.wp; wp.hidden = false; }
-    }).catch(() => { if (openId === p.id && !photoSrc) document.getElementById('heroTag').textContent = 'Foto folgt'; });
+  function fetchWDbyKGS(nr) {
+    const q = `SELECT ?item ?wp ?hls ?roleLabel ?who ?whoLabel ?whoHls WHERE { ?item wdt:P381 "${nr}" .
+      OPTIONAL { ?wp schema:about ?item ; schema:isPartOf <https://de.wikipedia.org/> }
+      OPTIONAL { ?item wdt:P902 ?hls }
+      OPTIONAL { VALUES (?prop ?role) { (wdt:P88 wd:Q2642760) (wdt:P84 wd:Q42973) } ?item ?prop ?who . ?who wdt:P902 ?whoHls . BIND(?role AS ?r) }
+      SERVICE wikibase:label { bd:serviceParam wikibase:language "de" . ?who rdfs:label ?whoLabel . } } LIMIT 20`;
+    return fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' } })
+      .then(r => r.json()).then(d => d.results.bindings);
+  }
+  function loadLinks(p, adr) {
+    const box = document.getElementById('dMore');
+    box.hidden = true; box.innerHTML = '';
+    if (!adr) return; // ohne Adresse kein sicherer Abgleich (Kompromiss: lieber kein Link)
+    fetchKGS(p, adr).then(k => {
+      if (openId !== p.id || !k) return;
+      const nr = String(k.kgs_nr || '').replace(/\D/g, ''), links = [];
+      const wpKgs = (k.weblinks_list || '').split(',').map(s => s.trim()).find(s => /wikipedia\.org/.test(s));
+      links.push(`<a href="https://map.geo.admin.ch/?layers=ch.babs.kulturgueter&ch.babs.kulturgueter=${esc(nr)}" target="_blank" rel="noopener">Kulturgüterschutz-Inventar des Bundes</a> <span class="lsrc">KGS-Nr. ${esc(nr)}, Kategorie ${esc((k.kgs_kategorie || '').split('.')[0])}</span>`);
+      if (wpKgs) links.push(`<a href="${esc(wpKgs.replace(/^http:/, 'https:'))}" target="_blank" rel="noopener">Wikipedia</a> <span class="lsrc">Link aus dem KGS-Inventar</span>`);
+      const render = extra => { if (openId !== p.id) return; box.innerHTML = '<div class="slabel">Mehr erfahren</div>' + links.concat(extra || []).map(l => `<div class="more">${l}</div>`).join(''); box.hidden = false; };
+      render();
+      if (!nr) return;
+      fetchWDbyKGS(nr).then(rows => {
+        const extra = [], seen = new Set();
+        rows.forEach(b => {
+          if (!wpKgs && b.wp && !seen.has('wp')) { seen.add('wp'); extra.push(`<a href="${esc(b.wp.value)}" target="_blank" rel="noopener">Wikipedia</a> <span class="lsrc">über KGS-Nr. in Wikidata</span>`); }
+          if (b.hls && !seen.has('hls')) { seen.add('hls'); extra.push(`<a href="https://hls-dhs-dss.ch/de/articles/${esc(b.hls.value)}/" target="_blank" rel="noopener">Historisches Lexikon der Schweiz</a>`); }
+          if (b.whoHls && !seen.has(b.who.value)) { seen.add(b.who.value);
+            const role = /Q2642760/.test(b.r ? b.r.value : '') ? 'Bauherr' : 'Architekt';
+            extra.push(`${role}: <a href="https://hls-dhs-dss.ch/de/articles/${esc(b.whoHls.value)}/" target="_blank" rel="noopener">${esc(b.whoLabel ? b.whoLabel.value : '')}</a> <span class="lsrc">HLS</span>`); }
+        });
+        extra.sort((x, y) => (y.startsWith('Bauherr') ? 1 : 0) - (x.startsWith('Bauherr') ? 1 : 0));
+        if (extra.length) render(extra);
+      }).catch(() => {});
+    }).catch(() => {});
   }
   function open(id) {
     const f = byId[id]; if (!f) return; const p = f.properties; openId = id;
@@ -422,7 +427,9 @@
     document.getElementById('dTitle').textContent = titleOf(p);
     document.getElementById('dSub').textContent = ((p.name || p.gbez) && p.adr ? p.adr + ', ' : '') + (p.plz && p.plz.includes(p.gem) ? p.plz : (p.plz ? p.plz + ', ' : '') + p.gem);
     chips(p, null);
-    loadWD(f);
+    { const img = document.getElementById('heroImg'); img.hidden = true; img.removeAttribute('src'); document.getElementById('heroCredit').hidden = true;
+      photoSrc = ''; const tag = document.getElementById('heroTag'); tag.hidden = false; tag.textContent = 'Foto wird geladen …';
+      document.getElementById('dMore').hidden = true; }
     showPhoto(p, 'https://www.geo.lu.ch/cmi/getimage.php?guid=' + p.id.toUpperCase(), 'Foto: Denkmalpflege Kanton Luzern', 'dp'); // sofort laden, nicht auf die Abfrage warten
     loadDP(p);
     const bg = document.getElementById('dBagr');
