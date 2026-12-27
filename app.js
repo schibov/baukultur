@@ -11,7 +11,7 @@
   const KINDS = Object.keys(ICON);
   const kind = k => /Kirchlich/.test(k) ? 'sakral' : /Wohn/.test(k) ? 'wohnbau' : /Landwirt/.test(k) ? 'landwirtschaft'
     : /Gewerbe|Industrie/.test(k) ? 'gewerbe' : /Öffentlich|Dienstleistung|Wehr|Verkehr/.test(k) ? 'oeffentlich' : 'andere';
-  const BEW = { 3: 'schützenswert', 2: 'erhaltenswert', 1: 'Dokumentation', 0: 'nicht bewertet' };
+  const BEW = { 3: 'schützenswert', 2: 'erhaltenswert', 1: 'dokumentiert', 0: 'nicht bewertet' };
   const BEW_COL = { 3: '#0B1E5B', 2: '#2F6BEB', 1: '#A3A29C', 0: '#A3A29C' };
   const BAND_COL = ['#0B1E5B', '#1D3FAF', '#2F6BEB', '#74A2F6', '#BCD2FB'];
   const UNK = '#C9C7BF';
@@ -251,7 +251,7 @@
     const sub = [p.name || p.gbez ? p.typ : p.typ || p.kat, yearTxt(p)].filter(Boolean).join(' · ');
     const c = colOf(p);
     return `<button type="button" class="card" data-id="${esc(p.id)}"><div class="th${LIGHT.has(c) ? ' lt' : ''}" style="background:${c}">${ICON[p.kind]}<img loading="lazy" decoding="async" alt="" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="if(!this.dataset.r){this.dataset.r=1;var s=this.src;setTimeout(()=>{this.src=s+'&r=1'},900)}else this.remove()"></div>
-      <div class="meta">${esc(BEW[p.bew])}${p.kdv ? ' · KDV' : ''}</div><h4>${esc(titleOf(p))}</h4><p>${esc(sub)}</p></button>`;
+      <div class="meta">${esc(p.typ || p.kat || '')}</div><h4>${esc(titleOf(p))}</h4><p>${esc(yearTxt(p) || p.gem)}</p></button>`;
   };
   const shown = p => passes(p) && existed(p);
   function list() {
@@ -353,7 +353,7 @@
   }
   function chips(p, dp) {
     const bj = dp && (dp.PRAEZISIERUNG || dp.BAUJAHR) ? String(dp.PRAEZISIERUNG || dp.BAUJAHR) : yearTxt(p);
-    document.getElementById('dChips').innerHTML = [['Baugattung', p.typ], ['Baujahr', bj], ['Kategorie', p.kat], ['Bewertung', BEW[p.bew]]]
+    document.getElementById('dChips').innerHTML = [['Baujahr', bj], ['Kategorie', p.kat]]
       .filter(x => x[1]).map(([k, v]) => `<div class="chip"><span>${k}</span>${esc(v)}</div>`).join('');
   }
   let openId = null;
@@ -477,7 +477,7 @@
     const c = colOf(p), hero = document.getElementById('hero');
     hero.style.background = c; hero.classList.toggle('lt', LIGHT.has(c));
     document.getElementById('heroIc').innerHTML = ICON[p.kind];
-    document.getElementById('dEyebrow').textContent = BEW[p.bew] + (p.kdv ? ' · Denkmalverzeichnis' : '');
+    document.getElementById('dEyebrow').textContent = p.typ || p.kat || '';
     document.getElementById('dTitle').textContent = titleOf(p);
     document.getElementById('dSub').textContent = ((p.name || p.gbez) && p.adr ? p.adr + ', ' : '') + (p.plz && p.plz.includes(p.gem) ? p.plz : (p.plz ? p.plz + ', ' : '') + p.gem);
     chips(p, null);
@@ -488,7 +488,7 @@
     loadDP(p);
     const bg = document.getElementById('dBagr');
     if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.innerHTML = `Teil der Baugruppe <b>«${esc(BAGR[p.bagr])}»</b>`; } else bg.hidden = true;
-    document.getElementById('dSrc').innerHTML = '<b>Würdigung, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Weiterführende Links:</b> Kulturgüterschutz-Inventar des Bundes (bei gleicher Adresse), Wikipedia und HLS über die KGS-Nummer (Wikidata).<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
+    document.getElementById('dSrc').innerHTML = `<b>Einstufung im Bauinventar:</b> ${esc(BEW[p.bew])}${p.kdv ? ', eingetragen im Kantonalen Denkmalverzeichnis (rechtlich geschützt)' : ''}.<br>` + '<b>Würdigung, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Weiterführende Links:</b> Kulturgüterschutz-Inventar des Bundes (bei gleicher Adresse), Wikipedia und HLS über die KGS-Nummer (Wikidata).<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
       + 'Mehr in der <a href="https://map.geo.lu.ch/kulturgueter/denkmaeler" target="_blank" rel="noopener">Karte des Kantons</a>.';
     const dd = g => (g.properties.lon - p.lon) ** 2 + ((g.properties.lat - p.lat) * 1.5) ** 2;
     const near = ALL.filter(g => g !== f && shown(g.properties)).sort((a, z) => dd(a) - dd(z)).slice(0, 8);

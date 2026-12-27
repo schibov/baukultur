@@ -197,3 +197,9 @@ button{font:inherit;color:inherit}
 #lightbox .lb-dots i.on{background:#fff}
 @media (orientation:landscape){#lightbox img{max-height:calc(100dvh - 50px)}#lightbox .lb-cap{padding-top:6px}}
 #lightbox .lb-dots[hidden]{display:none}
+
+.kdvbadge{display:inline-flex;align-items:center;gap:5px;margin-top:8px;font-size:12px;font-weight:700;color:var(--muted);background:var(--stone);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+.kdvbadge[hidden]{display:none}
+.kdvi{vertical-align:-1px;color:var(--orange-t)}
+.fexpert{margin:4px 0 14px;border-top:1px solid var(--line);padding-top:10px}
+.fexpert summary{font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;margin-bottom:8px}

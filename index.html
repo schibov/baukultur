@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=lupe1">
+<link rel="stylesheet" href="style.css?v=status1">
 </head>
 <body>
 <div id="app">
@@ -104,14 +104,11 @@
   <div class="fsheet" id="fsheet" aria-hidden="true">
     <div class="grip"></div>
     <h3>Filter</h3>
-    <div class="fgroup"><div class="flabel">Bewertung</div>
-      <div class="seg" data-k="bew"><button data-v="alle" class="on" type="button">Alle</button><button data-v="3" type="button">schützenswert</button><button data-v="2" type="button">erhaltenswert</button></div>
+    <div class="fgroup"><div class="flabel">Einstufung im Bauinventar</div>
+      <div class="seg" data-k="bew"><button data-v="alle" class="on" type="button">Alle</button><button data-v="3" type="button">schützenswert</button><button data-v="2" type="button">erhaltenswert</button><button data-v="1" type="button">dokumentiert</button></div>
     </div>
     <div class="fgroup"><div class="flabel">Kantonales Denkmalverzeichnis</div>
-      <div class="seg" data-k="kdv"><button data-v="0" class="on" type="button">Alle Objekte</button><button data-v="1" type="button">Nur Denkmalverzeichnis</button></div>
-    </div>
-    <div class="fgroup"><div class="flabel">Farbe der Pins</div>
-      <div class="seg" data-k="mode"><button data-v="bj" class="on" type="button">nach Baujahr</button><button data-v="bew" type="button">nach Bewertung</button></div>
+      <div class="seg" data-k="kdv"><button data-v="0" class="on" type="button">Alle</button><button data-v="1" type="button">Nur Denkmalverzeichnis</button></div>
     </div>
     <button class="fdone" id="fdone" type="button">Fertig</button>
   </div>
@@ -151,6 +148,6 @@
   <div class="lb-cap" id="lbCap"></div>
 </div>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=lupe1"></script>
+<script src="app.js?v=status1"></script>
 </body>
 </html>
