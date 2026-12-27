@@ -373,7 +373,7 @@
       if (dp.WUERDIGUNG) { w.className = ''; w.textContent = dp.WUERDIGUNG.trim(); ws.textContent = 'Denkmalpflege Kanton Luzern'; }
       else { w.className = 'wait'; w.textContent = 'Für dieses Objekt ist keine Würdigung erfasst.'; }
       const inv = document.getElementById('dInv');
-      if (dp.INVENT) { inv.hidden = false; inv.textContent = 'Verzeichnet in: ' + dp.INVENT.split(';').map(s => s.split(' / ')[0].trim()).join(', '); } else inv.hidden = true;
+      if (dp.INVENT) { inv.hidden = false; inv.innerHTML = '<b>Verzeichnet in:</b> ' + esc(dp.INVENT.split(';').map(s => s.split(' / ')[0].trim()).join(', ')) + '.'; } else inv.hidden = true;
     }).catch(() => {
       if (openId !== p.id) return;
       w.className = 'wait'; w.textContent = 'Würdigung konnte nicht geladen werden. Bitte später nochmals versuchen.';

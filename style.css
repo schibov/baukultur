@@ -162,7 +162,7 @@ button{font:inherit;color:inherit}
 .callout p{margin:0;font-size:15.5px;line-height:1.55}
 .callout p.wait{opacity:.6}
 .csrc{margin-top:10px;font-size:11.5px;opacity:.6}
-.inv{margin-top:12px;font-size:13px;color:var(--muted);line-height:1.45}
+.inv{margin-top:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{background:var(--stone);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px;font-weight:700}
 .chip span{display:block;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
