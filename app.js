@@ -365,7 +365,7 @@
       if (dp.STR_NAME && !(p.name || p.gbez)) document.getElementById('dTitle').textContent = dp.STR_NAME;
       if (dp.STR_NAME && (p.name || p.gbez)) document.getElementById('dSub').textContent = dp.STR_NAME + ', ' + (p.plz || dp.ORT_NAME || p.gem);
       if (!dp.BILDNUMMER && photoSrc === 'dp') { // kein Foto der Denkmalpflege
-        photoSrc = ''; const img = document.getElementById('heroImg'); img.hidden = true; img.removeAttribute('src');
+        photoSrc = ''; photos = []; app.classList.remove('photo'); const img = document.getElementById('heroImg'); img.hidden = true; img.removeAttribute('src');
         document.getElementById('heroCredit').hidden = true; const tag = document.getElementById('heroTag'); tag.hidden = false; tag.textContent = 'Foto folgt';
       }
       loadLinks(p, dp.STR_NAME || '');
@@ -379,12 +379,36 @@
     });
   }
   // Foto der Denkmalpflege
-  let photoSrc = '';
+  let photoSrc = '', photos = [], lbIdx = 0;
+  // Vollbild: vorbereitet für mehrere Fotos pro Objekt (Wischen links/rechts, Punkte), zeigt derzeit eines
+  const lb = document.getElementById('lightbox'), lbImg = document.getElementById('lbImg');
+  function lbShow(i) {
+    lbIdx = (i + photos.length) % photos.length; const ph = photos[lbIdx];
+    lbImg.src = ph.src; document.getElementById('lbCap').innerHTML = `<b>${esc(ph.title)}</b>${ph.credit}`;
+    const dots = document.getElementById('lbDots'); dots.hidden = photos.length < 2;
+    dots.innerHTML = photos.map((_, j) => `<i class="${j === lbIdx ? 'on' : ''}"></i>`).join('');
+  }
+  function lbOpen() { if (!photos.length) return; lbShow(0); lb.classList.add('open'); lb.setAttribute('aria-hidden', 'false'); }
+  function lbClose() { lb.classList.remove('open'); lb.setAttribute('aria-hidden', 'true'); lbImg.style.transform = ''; }
+  document.getElementById('hero').addEventListener('click', e => { if (e.target.closest('a') || !app.classList.contains('photo')) return; lbOpen(); });
+  document.getElementById('lbClose').onclick = e => { e.stopPropagation(); lbClose(); };
+  let tx = 0, ty = 0, moved = false;
+  lb.addEventListener('touchstart', e => { const t = e.touches[0]; tx = t.clientX; ty = t.clientY; moved = false; }, { passive: true });
+  lb.addEventListener('touchmove', e => { const t = e.touches[0], dy = t.clientY - ty; if (Math.abs(t.clientX - tx) > 10 || Math.abs(dy) > 10) moved = true; if (dy > 0) lbImg.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  lb.addEventListener('touchend', e => {
+    const t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty; lbImg.style.transform = '';
+    if (dy > 80 && Math.abs(dy) > Math.abs(dx)) return lbClose();
+    if (photos.length > 1 && Math.abs(dx) > 50) return lbShow(lbIdx + (dx < 0 ? 1 : -1));
+    if (!moved) lbClose();
+  });
+  lb.addEventListener('click', e => { if (!('ontouchstart' in window) && e.target !== lbImg) lbClose(); });
+  document.addEventListener('keydown', e => { if (!lb.classList.contains('open')) return; if (e.key === 'Escape') lbClose(); if (e.key === 'ArrowRight') lbShow(lbIdx + 1); if (e.key === 'ArrowLeft') lbShow(lbIdx - 1); });
   function showPhoto(p, src, creditHtml, kind) {
     if (openId !== p.id || photoSrc === 'dp') return;
     const img = document.getElementById('heroImg'), cr = document.getElementById('heroCredit'), tag = document.getElementById('heroTag');
     photoSrc = kind;
-    img.onload = () => { if (openId !== p.id) return; img.hidden = false; tag.hidden = true; cr.innerHTML = creditHtml; cr.hidden = false; };
+    img.onload = () => { if (openId !== p.id) return; img.hidden = false; tag.hidden = true; cr.innerHTML = creditHtml; cr.hidden = false;
+      photos = [{ src: img.src, credit: creditHtml, title: titleOf(p) }]; app.classList.add('photo'); };
     let tries = 0;
     img.onerror = () => { // Bildserver des Kantons antwortet manchmal nicht: bis zu 2× nachladen
       if (openId !== p.id || photoSrc !== kind) return;
@@ -457,7 +481,7 @@
     document.getElementById('dSub').textContent = ((p.name || p.gbez) && p.adr ? p.adr + ', ' : '') + (p.plz && p.plz.includes(p.gem) ? p.plz : (p.plz ? p.plz + ', ' : '') + p.gem);
     chips(p, null);
     { const img = document.getElementById('heroImg'); img.hidden = true; img.removeAttribute('src'); document.getElementById('heroCredit').hidden = true;
-      photoSrc = ''; const tag = document.getElementById('heroTag'); tag.hidden = false; tag.textContent = 'Foto wird geladen …';
+      photoSrc = ''; photos = []; app.classList.remove('photo'); const tag = document.getElementById('heroTag'); tag.hidden = false; tag.textContent = 'Foto wird geladen …';
       document.getElementById('dMore').hidden = true; }
     showPhoto(p, 'https://www.geo.lu.ch/cmi/getimage.php?guid=' + p.id.toUpperCase(), 'Foto: Denkmalpflege Kanton Luzern', 'dp'); // sofort laden, nicht auf die Abfrage warten
     loadDP(p);
