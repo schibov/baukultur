@@ -30,7 +30,7 @@
   // ---------- Zustand
   const app = document.getElementById('app');
   let mode = 'bj', year = null, histOn = false, fBew = 'alle', fKdv = '0';
-  let ALL = [], BAGR = {};
+  let ALL = [], BAGR = {}, GRP = [], grpById = {};
   const byId = {};
 
   // Zeit: Gibt es das Gebäude im gewählten Jahr? 2 = sicher, 1 = unsicher (Baujahr unbekannt/ungenau), 0 = noch nicht gebaut
@@ -141,13 +141,21 @@
     .then(([obj, bg]) => {
       ALL = obj.features;
       ALL.forEach(f => { const p = f.properties; p.g = f.geometry.type; p.kind = kind(p.kat); p.band = band(p); byId[p.id] = f; });
-      bg.features.forEach(f => BAGR[f.properties.id] = String(f.properties.name || '').replace(/^\[[^\]]*\]\s*/, ''));
+      bg.features.forEach(f => { const g = f.properties; g.name = String(g.name || '').replace(/^\[[^\]]*\]\s*/, ''); BAGR[g.id] = g.name;
+        const cs = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flat(3);
+        const xs = cs.filter((_, i) => i % 2 === 0), ys = cs.filter((_, i) => i % 2 === 1);
+        g.lon = (Math.min(...xs) + Math.max(...xs)) / 2; g.lat = (Math.min(...ys) + Math.max(...ys)) / 2; g.isGroup = 1;
+        GRP.push(f); grpById[g.id] = f; });
       dataReady = true; tryStart();
     });
 
   function setup() {
     map.addSource('shapes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterMaxZoom: 14, clusterRadius: 46 });
+    // Ensembles (Baugruppen): leichte Tönung + gestrichelte Umrandung, ab Quartier-Zoom
+    map.addSource('groups', { type: 'geojson', data: { type: 'FeatureCollection', features: GRP } });
+    map.addLayer({ id: 'grp-fill', type: 'fill', source: 'groups', minzoom: 14.5, paint: { 'fill-color': '#FF6B1A', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.2, 0.07] } });
+    map.addLayer({ id: 'grp-line', type: 'line', source: 'groups', minzoom: 14.5, paint: { 'line-color': '#D4520A', 'line-width': 1.4, 'line-dasharray': [3, 2], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.2, 0.7] } });
     map.addLayer({ id: 'fill', type: 'fill', source: 'shapes', minzoom: 16, filter: ['==', ['geometry-type'], 'Polygon'],
       paint: { 'fill-color': ['get', 'c'], 'fill-opacity': ['case', ['==', ['get', 'u'], 1], 0.25, 0.6], 'fill-outline-color': '#ffffff' } });
     map.addLayer({ id: 'lines', type: 'line', source: 'shapes', minzoom: 16, filter: ['==', ['geometry-type'], 'LineString'],
@@ -163,6 +171,10 @@
       map.on('click', l, e => open(e.features[0].properties.id));
       map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer');
       map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
+    });
+    map.on('click', 'grp-fill', e => {
+      if (map.queryRenderedFeatures(e.point, { layers: ['pins', 'clusters', 'fill', 'lines'] }).length) return; // Gebäude hat Vorrang
+      openGroup(e.features[0].properties.id);
     });
     map.on('click', 'clusters', e => {
       const f = e.features[0];
@@ -472,9 +484,43 @@
       }).catch(() => {});
     }).catch(() => {});
   }
+  // Ensemble-Ansicht (Baugruppe): Plan, Würdigung, Gebäude des Ensembles
+  const grpCache = {};
+  function openGroup(gid) {
+    const gf = grpById[gid]; if (!gf) return; const g = gf.properties; openId = 'G:' + gid;
+    const hero = document.getElementById('hero'); hero.style.background = '#fff'; hero.classList.add('lt');
+    document.getElementById('heroIc').innerHTML = '';
+    const img = document.getElementById('heroImg'); img.hidden = true; img.removeAttribute('src'); document.getElementById('heroCredit').hidden = true;
+    photoSrc = ''; photos = []; app.classList.remove('photo'); hero.classList.add('plan');
+    const tag = document.getElementById('heroTag'); tag.hidden = false; tag.textContent = 'Plan wird geladen …';
+    showPhoto({ id: openId, name: g.name }, 'https://www.geo.lu.ch/cmi/getimage.php?guid=' + gid.toUpperCase(), 'Plan: Denkmalpflege Kanton Luzern', 'dp');
+    document.getElementById('dEyebrow').textContent = 'Ensemble';
+    document.getElementById('dTitle').textContent = g.name;
+    document.getElementById('dSub').textContent = g.gem;
+    const members = ALL.filter(f => f.properties.bagr === gid);
+    document.getElementById('dChips').innerHTML = `<div class="chip"><span>Inventarisierte Gebäude</span>${members.length}</div>`;
+    ['dMore', 'dInv', 'dBagr'].forEach(id => document.getElementById(id).hidden = true);
+    const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc');
+    w.className = 'wait'; w.textContent = 'Würdigung wird geladen …'; ws.textContent = '';
+    document.querySelector('.clabel').textContent = 'Was macht dieses Ensemble besonders?';
+    const done = d => { if (openId !== 'G:' + gid) return;
+      if (d && d.WUERDIGUNG) { w.className = ''; w.textContent = d.WUERDIGUNG.trim(); ws.textContent = 'Denkmalpflege Kanton Luzern'; }
+      else { w.className = 'wait'; w.textContent = 'Für dieses Ensemble ist keine Würdigung erfasst.'; } };
+    if (grpCache[gid]) done(grpCache[gid]);
+    else jsonp(`${DP_URL}13/query?where=${encodeURIComponent("OBJE_ID='{" + gid.toUpperCase() + "}'")}&outFields=WUERDIGUNG&returnGeometry=false&f=json`, 8000)
+      .then(d => { grpCache[gid] = d && d.features && d.features[0] ? d.features[0].attributes : {}; done(grpCache[gid]); }).catch(() => done(null));
+    document.getElementById('dSrc').innerHTML = '<b>Ensemble:</b> Baugruppe im Bauinventar des Kantons Luzern. Dazu gehören auch Gebäude, die einzeln nicht inventarisiert sind (im Plan grau).<br><b>Würdigung und Plan:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Umriss:</b> Bauinventar, Baugruppen (Geodatenshop, «Open-By»).';
+    document.getElementById('dNearLabel').textContent = 'Gebäude in diesem Ensemble';
+    const sorted = members.slice().sort((x, y) => (y.properties.bew - x.properties.bew) || ((x.properties.bj || 9999) - (y.properties.bj || 9999)));
+    document.getElementById('dNear').innerHTML = sorted.slice(0, 40).map(m => card(m.properties)).join('');
+    sheet.scrollTop = 0; sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
+  }
+  document.getElementById('dBagr').addEventListener('click', () => { const gid = document.getElementById('dBagr').dataset.gid; if (gid) openGroup(gid); });
   function open(id) {
     const f = byId[id]; if (!f) return; const p = f.properties; openId = id;
-    const c = colOf(p), hero = document.getElementById('hero');
+    const c = colOf(p), hero = document.getElementById('hero'); hero.classList.remove('plan');
+    document.querySelector('.clabel').textContent = 'Was macht dieses Gebäude besonders?';
+    document.getElementById('dNearLabel').textContent = 'In der Nähe';
     hero.style.background = c; hero.classList.toggle('lt', LIGHT.has(c));
     document.getElementById('heroIc').innerHTML = ICON[p.kind];
     document.getElementById('dEyebrow').textContent = p.typ || p.kat || '';
@@ -487,7 +533,8 @@
     showPhoto(p, 'https://www.geo.lu.ch/cmi/getimage.php?guid=' + p.id.toUpperCase(), 'Foto: Denkmalpflege Kanton Luzern', 'dp'); // sofort laden, nicht auf die Abfrage warten
     loadDP(p);
     const bg = document.getElementById('dBagr');
-    if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.innerHTML = `Teil der Baugruppe <b>«${esc(BAGR[p.bagr])}»</b>`; } else bg.hidden = true;
+    if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.dataset.gid = p.bagr;
+      bg.innerHTML = `<span class="bg-k">Gehört zum Ensemble</span><b>${esc(BAGR[p.bagr])}</b><span class="bg-go">›</span>`; } else { bg.hidden = true; bg.dataset.gid = ''; }
     document.getElementById('dSrc').innerHTML = `<b>Einstufung im Bauinventar:</b> ${esc(BEW[p.bew])}${p.kdv ? ', eingetragen im Kantonalen Denkmalverzeichnis (rechtlich geschützt)' : ''}.<br>` + '<b>Würdigung, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Weiterführende Links:</b> Kulturgüterschutz-Inventar des Bundes (bei gleicher Adresse), Wikipedia und HLS über die KGS-Nummer (Wikidata).<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
       + 'Mehr in der <a href="https://map.geo.lu.ch/kulturgueter/denkmaeler" target="_blank" rel="noopener">Karte des Kantons</a>.';
     const dd = g => (g.properties.lon - p.lon) ** 2 + ((g.properties.lat - p.lat) * 1.5) ** 2;
@@ -539,12 +586,15 @@
     const rank = f => { const n = (f.properties.name || '').toLowerCase(); return n === s ? 0 : n.startsWith(s) ? 1 : new RegExp('\\b' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(n) ? 2 : n.includes(s) ? 3 : 4; };
     const r = ALL.filter(f => [f.properties.name, f.properties.typ, f.properties.adr, f.properties.gbez].join(' ').toLowerCase().includes(s))
       .sort((x, y) => rank(x) - rank(y) || (y.properties.bew - x.properties.bew)).slice(0, 12);
-    hits.innerHTML = r.length ? r.map(f => `<button type="button" data-id="${esc(f.properties.id)}">${esc(titleOf(f.properties))}<small>${esc([f.properties.name ? f.properties.adr : '', f.properties.gem, BEW[f.properties.bew]].filter(Boolean).join(' · '))}</small></button>`).join('')
+    const rg = GRP.filter(f => f.properties.name.toLowerCase().includes(s)).sort((x, y) => rank(x) - rank(y)).slice(0, 4);
+    hits.innerHTML = (r.length || rg.length) ? rg.map(f => `<button type="button" data-gid="${esc(f.properties.id)}">${esc(f.properties.name)}<small>Ensemble · ${esc(f.properties.gem)}</small></button>`).join('') + r.map(f => `<button type="button" data-id="${esc(f.properties.id)}">${esc(titleOf(f.properties))}<small>${esc([f.properties.typ, f.properties.name ? f.properties.adr : '', f.properties.gem].filter(Boolean).join(' · '))}</small></button>`).join('')
       : '<div class="empty" style="padding:12px 14px">Nichts gefunden.</div>';
     hits.hidden = false;
   });
   hits.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.gid) { const g = grpById[b.dataset.gid].properties; hits.hidden = true; q.value = ''; q.blur(); setSearch(false);
+      map.flyTo({ center: [g.lon, g.lat], zoom: 16, duration: 1400 }); map.once('moveend', () => openGroup(g.id)); return; }
     const p = byId[b.dataset.id].properties;
     hits.hidden = true; q.value = ''; q.blur(); setSearch(false);
     map.flyTo({ center: [p.lon, p.lat], zoom: 17.5, duration: 1400 });
