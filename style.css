@@ -209,3 +209,5 @@ button{font:inherit;color:inherit}
 .fexpert summary{font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;margin-bottom:8px}
 @media(min-width:700px){html,body{background:#1a1a1a}}
 .hero.plan .hero-credit{color:var(--muted);text-shadow:none}.hero.plan .hero-credit a{color:var(--muted)}
+/* iPhone als Home-Bildschirm-App: ganze Fläche inkl. Statusleiste und Home-Balken füllen (100dvh ist dort zu kurz) */
+@media(max-width:699px){html,body{height:100%;overflow:hidden}#app{position:fixed;top:0;left:0;right:0;bottom:0;height:auto;max-width:none}}
