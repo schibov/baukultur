@@ -33,11 +33,16 @@ button{font:inherit;color:inherit}
 .splash-credit{margin-top:14px;font-size:11px;opacity:.6;text-align:center}
 
 /* Kopf */
-.topbar{position:absolute;left:14px;right:14px;top:max(12px,env(safe-area-inset-top));z-index:10;display:flex;gap:8px}
-.search{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;padding:0 14px;height:46px;box-shadow:0 4px 14px -6px rgba(0,0,0,.25);color:var(--muted);min-width:0}
-.search input{flex:1;border:0;outline:0;font:inherit;font-size:16px;color:var(--ink);background:none;min-width:0}
-.filter-btn{display:flex;align-items:center;gap:6px;border:0;background:#fff;border-radius:14px;padding:0 14px;height:46px;font-size:14px;font-weight:700;box-shadow:0 4px 14px -6px rgba(0,0,0,.25);cursor:pointer}
-.filter-btn.active{background:var(--ink);color:#fff}
+.topbar{position:absolute;left:14px;right:14px;top:max(12px,env(safe-area-inset-top));z-index:10;pointer-events:none}
+.search{pointer-events:auto;display:flex;align-items:center;background:#fff;border-radius:23px;height:46px;width:46px;box-shadow:0 4px 14px -6px rgba(0,0,0,.3);overflow:hidden;transition:width .3s cubic-bezier(.2,.8,.2,1),border-radius .3s ease}
+.topbar.open .search{width:100%;border-radius:14px}
+.s-ico{position:relative;flex:0 0 46px;height:46px;border:0;background:none;display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer}
+.s-dot{position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--orange);border:2px solid #fff;display:none}
+.topbar.filtered .s-dot{display:block}
+.search input{flex:1;border:0;outline:0;font:inherit;font-size:16px;color:var(--ink);background:none;min-width:0;opacity:0;transition:opacity .2s ease}
+.s-filter{position:relative;flex:0 0 44px;height:46px;border:0;background:none;display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer;opacity:0;transition:opacity .2s ease}
+.topbar.filtered .s-filter{color:var(--orange-t)}
+.topbar.open input,.topbar.open .s-filter{opacity:1}
 .devrow{position:absolute;left:14px;top:calc(max(12px,env(safe-area-inset-top)) + 54px);z-index:9;display:flex;align-items:center;gap:6px}
 .devtag{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-shadow:var(--glow)}
 .places{display:flex;background:rgba(255,255,255,.92);border-radius:999px;padding:2px;box-shadow:0 2px 8px -4px rgba(0,0,0,.3)}

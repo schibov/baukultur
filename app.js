@@ -61,7 +61,8 @@
   const TILES = [['pano', 'span 3'], ['kapelle'], ['palast', 'span 2'], ['css', 'span 2'], ['weggis'], ['suva'], ['geissenstein', 'span 2']];
   document.getElementById('mosaic').innerHTML = TILES.map(([n, s], i) =>
     `<div class="tile" style="--i:${i};${s ? 'grid-column:' + s : ''}"><i style="background-image:url(img/${n}.jpg)"></i></div>`).join('');
-  document.getElementById('startBtn').onclick = () => { app.classList.add('started'); map.resize(); };
+  document.getElementById('startBtn').onclick = () => { app.classList.add('started'); map.resize();
+    try { if (!localStorage.getItem('seenSearch')) { localStorage.setItem('seenSearch', '1'); setTimeout(() => setSearch(true, false), 700); } } catch (e) {} };
 
   // ---------- Karte
   // Ersatz, falls das Gerät keine Karte darstellen kann (kein WebGL): Suche, Liste und Details laufen trotzdem.
@@ -168,7 +169,7 @@
       map.getSource('pts').getClusterExpansionZoom(f.properties.cluster_id).then(z => map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.3 }));
     });
     map.on('moveend', list);
-    map.on('dragstart', () => { hits.hidden = true; setResults(false); });
+    map.on('dragstart', () => { hits.hidden = true; setResults(false); if (!document.getElementById('q').value) setSearch(false); });
     applyFilter();
     legend();
     loadYears();
@@ -185,7 +186,7 @@
     if (!map.getSource('shapes')) return;
     map.getSource('shapes').setData({ type: 'FeatureCollection', features: sel });
     map.getSource('pts').setData({ type: 'FeatureCollection', features: sel.map(f => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [f.properties.lon, f.properties.lat] }, properties: f.properties })) });
-    document.getElementById('filterBtn').classList.toggle('active', fBew !== 'alle' || fKdv !== '0');
+    document.getElementById('topbar').classList.toggle('filtered', fBew !== 'alle' || fKdv !== '0');
     list();
   }
 
@@ -500,6 +501,20 @@
   // ---------- Filter
   const openFilter = on => { app.classList.toggle('filter-open', on); document.getElementById('fsheet').setAttribute('aria-hidden', String(!on)); };
   document.getElementById('filterBtn').onclick = () => openFilter(true);
+  // Suche als Lupe: klappt nach rechts auf
+  const topbar = document.getElementById('topbar');
+  function setSearch(on, focus) {
+    topbar.classList.toggle('open', on);
+    ['q', 'filterBtn'].forEach(id => document.getElementById(id).tabIndex = on ? 0 : -1);
+    if (on && focus) setTimeout(() => document.getElementById('q').focus(), 250);
+    if (!on) { const qq = document.getElementById('q'); qq.blur(); document.getElementById('hits').hidden = true; }
+  }
+  document.getElementById('searchBtn').onclick = () => {
+    const qq = document.getElementById('q');
+    if (!topbar.classList.contains('open')) setSearch(true, true);
+    else if (!qq.value) setSearch(false); else qq.focus();
+  };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && topbar.classList.contains('open') && !document.getElementById('lightbox').classList.contains('open')) setSearch(false); });
   document.getElementById('fdone').onclick = () => openFilter(false);
   document.getElementById('scrim').onclick = () => openFilter(false);
   document.getElementById('fsheet').addEventListener('click', e => {
@@ -521,7 +536,9 @@
   q.addEventListener('input', () => {
     const s = q.value.trim().toLowerCase();
     if (s.length < 2) { hits.hidden = true; return; }
-    const r = ALL.filter(f => [f.properties.name, f.properties.typ, f.properties.adr, f.properties.gbez].join(' ').toLowerCase().includes(s)).slice(0, 12);
+    const rank = f => { const n = (f.properties.name || '').toLowerCase(); return n === s ? 0 : n.startsWith(s) ? 1 : new RegExp('\\b' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(n) ? 2 : n.includes(s) ? 3 : 4; };
+    const r = ALL.filter(f => [f.properties.name, f.properties.typ, f.properties.adr, f.properties.gbez].join(' ').toLowerCase().includes(s))
+      .sort((x, y) => rank(x) - rank(y) || (y.properties.bew - x.properties.bew)).slice(0, 12);
     hits.innerHTML = r.length ? r.map(f => `<button type="button" data-id="${esc(f.properties.id)}">${esc(titleOf(f.properties))}<small>${esc([f.properties.name ? f.properties.adr : '', f.properties.gem, BEW[f.properties.bew]].filter(Boolean).join(' · '))}</small></button>`).join('')
       : '<div class="empty" style="padding:12px 14px">Nichts gefunden.</div>';
     hits.hidden = false;
@@ -529,7 +546,7 @@
   hits.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const p = byId[b.dataset.id].properties;
-    hits.hidden = true; q.value = ''; q.blur();
+    hits.hidden = true; q.value = ''; q.blur(); setSearch(false);
     map.flyTo({ center: [p.lon, p.lat], zoom: 17.5, duration: 1400 });
     map.once('moveend', () => open(p.id));
   });
