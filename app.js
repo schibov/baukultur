@@ -249,7 +249,7 @@
   const card = p => {
     const sub = [p.name || p.gbez ? p.typ : p.typ || p.kat, yearTxt(p)].filter(Boolean).join(' · ');
     const c = colOf(p);
-    return `<button type="button" class="card" data-id="${esc(p.id)}"><div class="th${LIGHT.has(c) ? ' lt' : ''}" style="background:${c}">${ICON[p.kind]}<img loading="lazy" decoding="async" alt="" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="this.remove()"></div>
+    return `<button type="button" class="card" data-id="${esc(p.id)}"><div class="th${LIGHT.has(c) ? ' lt' : ''}" style="background:${c}">${ICON[p.kind]}<img loading="lazy" decoding="async" alt="" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="if(!this.dataset.r){this.dataset.r=1;var s=this.src;setTimeout(()=>{this.src=s+'&r=1'},900)}else this.remove()"></div>
       <div class="meta">${esc(BEW[p.bew])}${p.kdv ? ' · KDV' : ''}</div><h4>${esc(titleOf(p))}</h4><p>${esc(sub)}</p></button>`;
   };
   const shown = p => passes(p) && existed(p);
@@ -385,7 +385,11 @@
     const img = document.getElementById('heroImg'), cr = document.getElementById('heroCredit'), tag = document.getElementById('heroTag');
     photoSrc = kind;
     img.onload = () => { if (openId !== p.id) return; img.hidden = false; tag.hidden = true; cr.innerHTML = creditHtml; cr.hidden = false; };
-    img.onerror = () => { if (openId !== p.id || photoSrc !== kind) return; photoSrc = ''; tag.textContent = 'Foto nicht verfügbar'; };
+    let tries = 0;
+    img.onerror = () => { // Bildserver des Kantons antwortet manchmal nicht: bis zu 2× nachladen
+      if (openId !== p.id || photoSrc !== kind) return;
+      if (tries++ < 2) { setTimeout(() => { if (openId === p.id) img.src = src + (src.includes('?') ? '&' : '?') + 'r=' + tries; }, 700 * tries); return; }
+      photoSrc = ''; tag.textContent = 'Foto nicht verfügbar'; };
     img.src = src;
   }
   // Weiterführende Links – fehlerfreie Regel (26.12.): nur über exakte Angaben und Nummern.
