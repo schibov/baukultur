@@ -175,3 +175,4 @@ button{font:inherit;color:inherit}
 .srcbox summary::-webkit-details-marker{display:none}
 .srcbox[open] summary{margin-bottom:8px}
 .lsrc{display:none}
+.nomap{position:absolute;left:24px;right:24px;top:40%;text-align:center;color:var(--muted);font-size:14px;line-height:1.5}

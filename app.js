@@ -64,11 +64,36 @@
   document.getElementById('startBtn').onclick = () => { app.classList.add('started'); map.resize(); };
 
   // ---------- Karte
-  const map = new maplibregl.Map({
-    container: 'map',
-    style: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.basemap.vt/style.json',
-    center: [8.3093, 47.0502], zoom: 15.5, maxZoom: 19, minZoom: 10, attributionControl: false
-  });
+  // Ersatz, falls das Gerät keine Karte darstellen kann (kein WebGL): Suche, Liste und Details laufen trotzdem.
+  function stubMap(center, zoom) {
+    const h = {}, once = {};
+    const fire = t => { (h[t] || []).forEach(f => f({})); (once[t] || []).splice(0).forEach(f => f({})); };
+    let c = { lng: center[0], lat: center[1] }, z = zoom;
+    const src = () => ({ setData() {}, getClusterExpansionZoom: () => Promise.resolve(z + 2) });
+    return {
+      stub: true,
+      on(t, a, b) { if (typeof a === 'function') (h[t] = h[t] || []).push(a); if (t === 'load') setTimeout(() => a({}), 0); },
+      once(t, f) { (once[t] = once[t] || []).push(f); },
+      addControl() {}, resize() {}, addImage() {}, hasImage: () => true,
+      addSource() {}, addLayer() {}, removeLayer() {}, removeSource() {}, getLayer: () => null,
+      getSource: () => src(), getCanvas: () => ({ style: {} }),
+      getZoom: () => z, getCenter: () => c,
+      getBounds: () => ({ contains: ([lo, la]) => Math.abs(lo - c.lng) < 0.006 && Math.abs(la - c.lat) < 0.004 }),
+      flyTo(o) { c = { lng: o.center[0], lat: o.center[1] }; z = o.zoom || z; setTimeout(() => fire('moveend'), 0); },
+      easeTo(o) { this.flyTo(o); }
+    };
+  }
+  let map;
+  try {
+    map = new maplibregl.Map({
+      container: 'map',
+      style: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.basemap.vt/style.json',
+      center: [8.3093, 47.0502], zoom: 15.5, maxZoom: 19, minZoom: 10, attributionControl: false
+    });
+  } catch (e) {
+    map = stubMap([8.3093, 47.0502], 15.5);
+    document.getElementById('map').innerHTML = '<div class="nomap">Die Karte kann auf diesem Gerät nicht angezeigt werden. Suche und Gebäude-Infos funktionieren trotzdem.</div>';
+  }
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© swisstopo · Daten: Kanton Luzern, Bauinventar/Denkmalverzeichnis und kGWR (Open-By)' }), 'bottom-left');
 
   // Pins wie im Mockup: Tropfen mit Kategorie-Icon, auf Canvas gezeichnet (keine Schriftdateien nötig)
