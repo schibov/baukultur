@@ -139,7 +139,7 @@
   map.on('load', () => { mapReady = true; tryStart(); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); });
   Promise.all([fetch('data/objekte.geojson').then(r => r.json()), fetch('data/baugruppen.geojson').then(r => r.json()), loadIcons()])
     .then(([obj, bg]) => {
-      ALL = obj.features;
+      ALL = obj.features.filter(f => f.properties.bew >= 2 || f.properties.kdv); // «Dokumentation» ausgeblendet (wie Webkarte Kanton), ausser im Denkmalverzeichnis
       ALL.forEach(f => { const p = f.properties; p.g = f.geometry.type; p.kind = kind(p.kat); p.band = band(p); byId[p.id] = f; });
       bg.features.forEach(f => { const g = f.properties; g.name = String(g.name || '').replace(/^\[[^\]]*\]\s*/, ''); BAGR[g.id] = g.name;
         const cs = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flat(3);
