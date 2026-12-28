@@ -390,7 +390,12 @@
   // Würdigung, Baujahr, Epoche: live aus dem öffentlichen Dienst der Webkarte Kulturgüter (Kanton Luzern)
   const DP_URL = 'https://svc.geo.lu.ch/geoshare2/rest/services/managed/WKKULDEN_COL_V1_MP/MapServer/';
   const DP_LAYERS = { Polygon: 12, MultiPolygon: 12, Point: 10, LineString: 11, MultiLineString: 11 };
-  const dpCache = {};
+  // Informationen einmal geladener Objekte im Gerät behalten (1 Woche)
+  const DP_KEY = 'dpInfo-v1'; let dpCache = {}, dpT = Date.now();
+  try { const c = JSON.parse(localStorage.getItem(DP_KEY) || 'null'); if (c && Date.now() - c.t < 7 * 864e5) { dpCache = c.d; dpT = c.t; } } catch (e) {}
+  let dpSaveT = 0; const dpSave = () => { clearTimeout(dpSaveT); dpSaveT = setTimeout(() => {
+    try { const ks = Object.keys(dpCache); if (ks.length > 1500) ks.slice(0, ks.length - 1500).forEach(k => delete dpCache[k]);
+      localStorage.setItem(DP_KEY, JSON.stringify({ t: dpT, d: dpCache })); } catch (e) {} }, 800); };
   let dpSeq = 0;
   function jsonp(url, ms) {
     return new Promise((res, rej) => {
@@ -439,7 +444,7 @@
       + '&outFields=WUERDIGUNG,BAUJAHR,PRAEZISIERUNG,STR_NAME,ORT_NAME,INVENT,BAGR_NAME,BILDNUMMER,BILDTEXT&returnGeometry=false&f=json';
     return jsonp(q, 8000).then(d => {
       const a = d && d.features && d.features[0] ? d.features[0].attributes : {};
-      dpCache[p.id] = a; return a;
+      if (a && Object.keys(a).length) { dpCache[p.id] = a; dpSave(); } return a;
     });
   }
   function chips(p, dp) {
@@ -716,3 +721,5 @@
     map.once('moveend', () => open(p.id));
   });
 })();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
