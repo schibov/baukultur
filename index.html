@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=thema5">
+<link rel="stylesheet" href="style.css?v=ux1">
 </head>
 <body>
 <div id="app">
@@ -27,7 +27,7 @@
     <div class="splash-content">
       <h1>Was steht<br>denn da?</h1>
       <div class="splash-sub">Häuser, Höfe, Brücken:<br>Luzerns Baukultur entdecken</div>
-      <button class="splash-btn" id="startBtn" type="button">In meiner Umgebung
+      <button class="splash-btn" id="startBtn" type="button">Entdecken
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
       </button>
       <div class="splash-credit">Prototyp · Beispielbilder aus Luzern</div>
@@ -98,7 +98,7 @@
   <nav class="tabbar ui">
     <button class="tab on" id="tabMap" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 20l-6-3V4l6 3 6-3 6 3v13l-6-3-6 3z"/><line x1="9" y1="7" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="17"/></svg>
-      In meiner Umgebung
+      Karte
     </button>
     <button class="tab" id="tabTours" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l6-16 6 16M6 15h6M15 5l6 16"/></svg>
@@ -110,6 +110,13 @@
   <div class="tour" id="tour" hidden><div class="tour-hole" id="tourHole"></div>
     <div class="tour-card" id="tourCard"><div class="tour-dots" id="tourDots"></div><h4 id="tourT"></h4><p id="tourP"></p>
       <div class="tour-btns"><button type="button" id="tourSkip">Überspringen</button><button type="button" class="next" id="tourNext">Weiter</button></div></div></div>
+  <div class="locask" id="locAsk" hidden><div class="la-card">
+    <div class="la-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg></div>
+    <h3>Was steht in deiner Nähe?</h3>
+    <p>Mit deinem Standort zeigt die App die Bauten um dich herum, mit Distanz und Richtung. Der Standort bleibt auf deinem Gerät.</p>
+    <button type="button" class="la-yes" id="locYes">Standort verwenden</button>
+    <button type="button" class="la-no" id="locNo">Ohne Standort, Luzern zeigen</button>
+  </div></div>
   <div class="scrim" id="scrim"></div>
   <button class="help-btn" id="helpBtn" type="button" aria-label="Hilfe, Quellen und Impressum">?</button>
   <div class="map-credit">© swisstopo</div>
@@ -162,6 +169,7 @@
         <div class="csrc" id="dWsrc"></div>
       </div>
       <div class="chips" id="dChips"></div>
+      <button class="go share" id="dShare" type="button" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>Teilen</button>
       <a class="go" id="dGo" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>Hinführen</a>
       <div id="dMore" hidden></div>
       <div class="bagr" id="dBagr" hidden></div>
@@ -183,6 +191,6 @@
   <div class="lb-cap" id="lbCap"></div>
 </div>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=thema5"></script>
+<script src="app.js?v=ux1"></script>
 </body>
 </html>

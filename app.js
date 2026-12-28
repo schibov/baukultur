@@ -138,7 +138,14 @@
   });
 
   let mapReady = false, dataReady = false, started = false;
-  const tryStart = () => { if (mapReady && dataReady && !started) { started = true; setup(); } };
+  const tryStart = () => { if (mapReady && dataReady && !started) { started = true; setup(); deepLink(); } };
+  // Geteilter Link (#o=ID oder #g=ID): Titelseite überspringen und Objekt öffnen
+  function deepLink() {
+    const m = /^#([og])=([0-9A-Fa-f-]{36})$/.exec(location.hash); if (!m) return;
+    const id = m[2].toUpperCase(); app.classList.add('started'); map.resize();
+    if (m[1] === 'o') { const f = byId[id] || byId[id.toLowerCase()]; if (!f) return; const p = f.properties; map.jumpTo({ center: [p.lon, p.lat], zoom: 17 }); open(p.id); }
+    else { const f = grpById[id] || grpById[id.toLowerCase()]; if (!f) return; map.jumpTo({ center: [f.properties.lon, f.properties.lat], zoom: 16 }); openGroup(f.properties.id); }
+  }
   map.on('load', () => { mapReady = true; tryStart(); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); });
   Promise.all([fetch('data/objekte.geojson').then(r => r.json()), fetch('data/baugruppen.geojson').then(r => r.json()), loadIcons()])
     .then(([obj, bg]) => {
@@ -375,7 +382,16 @@
   }
   // Ohne Standort: Luzerner Altstadt, mit kurzer Zoombewegung
   function goHome() { map.easeTo({ center: [8.3062, 47.0518], zoom: 16.3, duration: 1300 }); }
-  function autoStart() { setTimeout(() => locate(true), 350); }
+  // Erst erklären, dann fragen (Entscheid wird gemerkt)
+  function autoStart() {
+    let c = null; try { c = localStorage.getItem('locChoice'); } catch (e) {}
+    if (c === 'yes') return setTimeout(() => locate(true), 350);
+    if (c === 'no') return goHome();
+    const ask = document.getElementById('locAsk'); ask.hidden = false;
+    const done = yes => { ask.hidden = true; try { localStorage.setItem('locChoice', yes ? 'yes' : 'no'); } catch (e) {} if (yes) locate(true); else goHome(); };
+    document.getElementById('locYes').onclick = () => done(true);
+    document.getElementById('locNo').onclick = () => done(false);
+  }
   locBtn.onclick = () => {
     if (watchId !== null && !auto) { navigator.geolocation.clearWatch(watchId); watchId = null; me = null; locBtn.classList.remove('on'); list(); return; }
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
@@ -485,21 +501,21 @@
     const dots = document.getElementById('lbDots'); dots.hidden = photos.length < 2;
     dots.innerHTML = photos.map((_, j) => `<i class="${j === lbIdx ? 'on' : ''}"></i>`).join('');
   }
-  function lbOpen() { if (!photos.length) return; lbShow(0); lb.classList.add('open'); lb.setAttribute('aria-hidden', 'false'); }
+  function lbOpen() { if (!photos.length) return; lbShow(0); lb.classList.add('open'); lb.setAttribute('aria-hidden', 'false'); pushLayer('lb'); }
   function lbClose() { lb.classList.remove('open'); lb.setAttribute('aria-hidden', 'true'); lbImg.style.transform = ''; }
   document.getElementById('hero').addEventListener('click', e => { if (e.target.closest('a') || !app.classList.contains('photo')) return; lbOpen(); });
-  document.getElementById('lbClose').onclick = e => { e.stopPropagation(); lbClose(); };
+  document.getElementById('lbClose').onclick = e => { e.stopPropagation(); popOr('lb', lbClose); };
   let tx = 0, ty = 0, moved = false;
   lb.addEventListener('touchstart', e => { const t = e.touches[0]; tx = t.clientX; ty = t.clientY; moved = false; }, { passive: true });
   lb.addEventListener('touchmove', e => { const t = e.touches[0], dy = t.clientY - ty; if (Math.abs(t.clientX - tx) > 10 || Math.abs(dy) > 10) moved = true; if (dy > 0) lbImg.style.transform = `translateY(${dy}px)`; }, { passive: true });
   lb.addEventListener('touchend', e => {
     const t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty; lbImg.style.transform = '';
-    if (dy > 80 && Math.abs(dy) > Math.abs(dx)) return lbClose();
+    if (dy > 80 && Math.abs(dy) > Math.abs(dx)) return popOr('lb', lbClose);
     if (photos.length > 1 && Math.abs(dx) > 50) return lbShow(lbIdx + (dx < 0 ? 1 : -1));
-    if (!moved) lbClose();
+    if (!moved) popOr('lb', lbClose);
   });
-  lb.addEventListener('click', e => { if (!('ontouchstart' in window) && e.target !== lbImg) lbClose(); });
-  document.addEventListener('keydown', e => { if (!lb.classList.contains('open')) return; if (e.key === 'Escape') lbClose(); if (e.key === 'ArrowRight') lbShow(lbIdx + 1); if (e.key === 'ArrowLeft') lbShow(lbIdx - 1); });
+  lb.addEventListener('click', e => { if (!('ontouchstart' in window) && e.target !== lbImg) popOr('lb', lbClose); });
+  document.addEventListener('keydown', e => { if (!lb.classList.contains('open')) return; if (e.key === 'Escape') popOr('lb', lbClose); if (e.key === 'ArrowRight') lbShow(lbIdx + 1); if (e.key === 'ArrowLeft') lbShow(lbIdx - 1); });
   function showPhoto(p, src, creditHtml, kind) {
     if (openId !== p.id || photoSrc === 'dp') return;
     const img = document.getElementById('heroImg'), cr = document.getElementById('heroCredit'), tag = document.getElementById('heroTag');
@@ -615,6 +631,8 @@
     const members = ALL.filter(f => f.properties.bagr === gid);
     document.getElementById('dChips').innerHTML = `<div class="chip"><span>Inventarisierte Gebäude</span>${members.length}</div>`;
     ['dMore', 'dInv', 'dBagr', 'dGo'].forEach(id => document.getElementById(id).hidden = true);
+    document.getElementById('dShare').hidden = false; shareTarget = { title: g.name, hash: '#g=' + gid };
+    try { history.replaceState(history.state, '', '#g=' + gid); } catch (e) {}
     const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc');
     w.className = 'wait'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
     document.querySelector('.clabel').textContent = 'Was macht dieses Ensemble besonders?';
@@ -628,12 +646,13 @@
     document.getElementById('dNearLabel').textContent = 'Gebäude in diesem Ensemble';
     const sorted = members.slice().sort((x, y) => (y.properties.bew - x.properties.bew) || ((x.properties.bj || 9999) - (y.properties.bj || 9999)));
     document.getElementById('dNear').innerHTML = sorted.slice(0, 40).map(m => card(m.properties)).join('');
-    sheet.scrollTop = 0; sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
+    sheet.scrollTop = 0; sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); pushLayer('sheet');
   }
   document.getElementById('dBagr').addEventListener('click', () => { const gid = document.getElementById('dBagr').dataset.gid; if (gid) openGroup(gid); });
   function open(id) {
     const f = byId[id]; if (!f) return; const p = f.properties; openId = id; mark(p);
-    const go = document.getElementById('dGo'); go.hidden = false;
+    const go = document.getElementById('dGo'); go.hidden = false; document.getElementById('dShare').hidden = false; shareTarget = { title: titleOf(p), hash: '#o=' + p.id };
+    try { history.replaceState(history.state, '', '#o=' + p.id); } catch (e) {}
     go.href = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w` : `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking`;
     const c = colOf(p), hero = document.getElementById('hero'); hero.classList.remove('plan');
     document.querySelector('.clabel').textContent = 'Was macht dieses Gebäude besonders?';
@@ -657,10 +676,35 @@
     const dd = g => (g.properties.lon - p.lon) ** 2 + ((g.properties.lat - p.lat) * 1.5) ** 2;
     const near = ALL.filter(g => g !== f && shown(g.properties)).sort((a, z) => dd(a) - dd(z)).slice(0, 8);
     document.getElementById('dNear').innerHTML = near.map(g => card(g.properties)).join('');
-    sheet.scrollTop = 0; sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
+    sheet.scrollTop = 0; sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); pushLayer('sheet');
   }
   document.getElementById('dNear').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) open(c.dataset.id); });
-  document.getElementById('close').onclick = () => { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); };
+  const closeSheet = () => { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); sheet.style.transform = ''; try { history.replaceState(history.state, '', location.pathname); } catch (e) {} };
+  // Teilen: eigener Link pro Objekt bzw. Ensemble
+  let shareTarget = null;
+  document.getElementById('dShare').onclick = () => {
+    if (!shareTarget) return; const url = location.origin + location.pathname + shareTarget.hash, text = shareTarget.title + ' – Luzerner Baukultur';
+    if (navigator.share) navigator.share({ title: text, url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => say('Link kopiert.')).catch(() => say(url));
+    else say(url);
+  };
+  // Zurück-Geste / Zurück-Taste schliesst die oberste Ebene statt die App zu verlassen
+  const pushLayer = name => { try { if (!(history.state && history.state.layer === name)) history.pushState({ layer: name }, ''); } catch (e) {} };
+  const popOr = (name, fn) => { if (history.state && history.state.layer === name) history.back(); else fn(); };
+  document.getElementById('close').onclick = () => popOr('sheet', closeSheet);
+  window.addEventListener('popstate', () => {
+    if (lb.classList.contains('open')) lbClose();
+    else if (app.classList.contains('help-open')) openHelp(false);
+    else if (app.classList.contains('filter-open')) openFilter(false);
+    else if (sheet.classList.contains('open')) closeSheet();
+    else if (theme) endTheme(true);
+  });
+  // Detail nach unten wischen = schliessen
+  (() => { let y0 = null, dy = 0;
+    sheet.addEventListener('touchstart', e => { y0 = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    sheet.addEventListener('touchmove', e => { if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy > 0 && sheet.scrollTop <= 0) { sheet.style.transition = 'none'; sheet.style.transform = `translateY(${dy}px)`; } }, { passive: true });
+    sheet.addEventListener('touchend', () => { if (y0 === null) return; sheet.style.transition = ''; if (dy > 110) document.getElementById('close').click(); else sheet.style.transform = ''; y0 = null; });
+  })();
 
   // ---------- Filter
   const openFilter = on => { app.classList.toggle('filter-open', on); document.getElementById('fsheet').setAttribute('aria-hidden', String(!on)); };
@@ -681,8 +725,8 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && topbar.classList.contains('open') && !document.getElementById('lightbox').classList.contains('open')) setSearch(false); });
   document.getElementById('fdone').onclick = () => openFilter(false);
   const openHelp = on => { app.classList.toggle('help-open', on); document.getElementById('hsheet').setAttribute('aria-hidden', String(!on)); if (on) document.getElementById('hsheet').scrollTop = 0; };
-  document.getElementById('helpBtn').onclick = () => openHelp(true);
-  document.getElementById('hdone').onclick = () => openHelp(false);
+  document.getElementById('helpBtn').onclick = () => { openHelp(true); pushLayer('help'); };
+  document.getElementById('hdone').onclick = () => popOr('help', () => openHelp(false));
   document.getElementById('scrim').onclick = () => { openFilter(false); openHelp(false); };
 
   // ---------- Einführung (Coach-Marks). Im Prototyp nur über «?»; in der definitiven App beim ersten Start (TOUR_AUTO).
@@ -796,7 +840,7 @@
     tOrder = chain(ALL.map(f => f.properties).filter(p => theme.match(p) && passes(p) && existed(p))); tPos = 0;
     document.getElementById('thTitle').textContent = theme.title; document.getElementById('thCount').textContent = tOrder.length + ' Objekte';
     trow.innerHTML = tOrder.map(tCard).join(''); trow.scrollLeft = 0;
-    tbar.hidden = false; app.classList.add('theme-on'); map.resize();
+    tbar.hidden = false; app.classList.add('theme-on'); map.resize(); pushLayer('theme');
     const xs = tOrder.map(p => p.lon), ys = tOrder.map(p => p.lat);
     map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { top: 120, bottom: 230, left: 40, right: 40 }, duration: 1000, maxZoom: 15 });
     if (tOrder[0]) mark(tOrder[0]);
@@ -822,7 +866,7 @@
     if (toList) { renderThemes(); app.classList.add('tab-tours'); tabs('tabTours'); }
   }
   document.getElementById('themeList').addEventListener('click', e => { const b = e.target.closest('.theme'); if (b) startTheme(b.dataset.t); });
-  document.getElementById('thBack').onclick = () => endTheme(true);
+  document.getElementById('thBack').onclick = () => popOr('theme', () => endTheme(true));
   document.getElementById('thPrev').onclick = () => goTheme(tPos - 1);
   document.getElementById('thNext').onclick = () => goTheme(tPos + 1);
   document.getElementById('tabMap').onclick = () => { if (theme) endTheme(false); app.classList.remove('tab-tours'); tabs('tabMap'); };

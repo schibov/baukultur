@@ -322,3 +322,18 @@ button{font:inherit;color:inherit}
 .thnav button{border:0;background:#FF6B1A;color:#fff;border-radius:12px;width:56px;height:42px;font:700 22px/1 Inter,sans-serif;cursor:pointer}
 .thnav button:first-child{background:rgba(255,255,255,.16)}
 .thnav span{font-weight:700;font-size:15px}
+
+/* Standort: erst erklären, dann fragen */
+.locask{position:absolute;inset:0;z-index:70;background:rgba(10,12,14,.45);display:flex;align-items:flex-end;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.locask[hidden]{display:none}
+.la-card{width:100%;background:#fff;border-radius:22px;padding:22px 20px 14px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.la-ic{width:48px;height:48px;border-radius:50%;background:rgba(255,107,26,.12);color:var(--orange-t);display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.la-card h3{margin:0 0 6px;font-size:20px;font-weight:800}
+.la-card p{margin:0 0 16px;font-size:15px;line-height:1.45;color:#333}
+.la-card button{display:block;width:100%;border:0;border-radius:14px;font:700 16px Inter,sans-serif;padding:14px;cursor:pointer}
+.la-yes{background:#FF6B1A;color:#fff;margin-bottom:6px}
+.la-no{background:none;color:var(--muted)}
+/* Teilen neben Hinführen */
+.go.share{background:#fff;color:var(--ink);border:1.5px solid var(--line);margin-right:8px;cursor:pointer;font-family:inherit}
+.go.share::after{content:none}
+.go.share[hidden]{display:none}
