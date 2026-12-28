@@ -334,7 +334,13 @@
     });
   }
   // Baujahre der Denkmalpflege für alle Objekte: einmal laden, eine Woche auf dem Gerät merken
-  const YEARS_KEY = 'dpYears-v1', WEEK = 7 * 864e5;
+  const YEARS_KEY = 'dpYears-v2', WEEK = 7 * 864e5;
+  // Regel 28.12.: Objekte ohne Info-Text der Denkmalpflege werden nicht gezeigt
+  function hideEmpty(ids) {
+    if (!ids || !ids.length) return; const s = new Set(ids);
+    const before = ALL.length; ALL = ALL.filter(f => !s.has(f.properties.id));
+    if (ALL.length !== before) applyFilter();
+  }
   function applyYears(d) {
     let n = 0;
     ALL.forEach(f => { const p = f.properties, y = d[p.id]; if (y) { if (p.bjReg === undefined) p.bjReg = p.bj || null; p.bj = y; p.band = band(p); n++; } });
@@ -342,7 +348,11 @@
     return n;
   }
   function loadYears() {
-    try { const c = JSON.parse(localStorage.getItem(YEARS_KEY) || 'null'); if (c && Date.now() - c.t < WEEK) { applyYears(c.d); return; } } catch (e) {}
+    try { const c = JSON.parse(localStorage.getItem(YEARS_KEY) || 'null'); if (c && Date.now() - c.t < WEEK) { applyYears(c.d); hideEmpty(c.e); return; } } catch (e) {}
+    const qe = l => jsonp(`${DP_URL}${l}/query?where=${encodeURIComponent("WUERDIGUNG IS NULL OR WUERDIGUNG=''")}&outFields=OBJE_ID&returnGeometry=false&f=json`, 30000);
+    const empty = Promise.allSettled([12, 10, 11].map(qe)).then(rs => { const e = []; let ok = true;
+      rs.forEach(r => { if (r.status === 'fulfilled' && r.value && r.value.features) r.value.features.forEach(ft => { if (ft.attributes.OBJE_ID) e.push(ft.attributes.OBJE_ID.replace(/[{}]/g, '').toUpperCase()); }); else ok = false; });
+      hideEmpty(e); return ok ? e : null; });
     const q = l => jsonp(`${DP_URL}${l}/query?where=BAUJAHR%3E0&outFields=OBJE_ID,BAUJAHR&returnGeometry=false&f=json`, 30000);
     Promise.allSettled([12, 10, 11].map(q)).then(rs => {
       const d = {};
@@ -350,7 +360,7 @@
         const a = ft.attributes; if (a.OBJE_ID && a.BAUJAHR) d[a.OBJE_ID.replace(/[{}]/g, '').toUpperCase()] = a.BAUJAHR; }); });
       if (!Object.keys(d).length) return;
       applyYears(d);
-      try { localStorage.setItem(YEARS_KEY, JSON.stringify({ t: Date.now(), d })); } catch (e) {}
+      empty.then(e => { if (e) try { localStorage.setItem(YEARS_KEY, JSON.stringify({ t: Date.now(), d, e })); } catch (x) {} });
     });
   }
   function fetchDP(p) {
@@ -371,7 +381,7 @@
   let openId = null;
   function loadDP(p) {
     const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc');
-    w.className = 'wait'; w.textContent = 'Würdigung wird geladen …'; ws.textContent = '';
+    w.className = 'wait'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
     fetchDP(p).then(dp => {
       if (openId !== p.id) return;
       chips(p, dp);
@@ -383,12 +393,12 @@
       }
       loadLinks(p, dp.STR_NAME || '');
       if (dp.WUERDIGUNG) { w.className = ''; w.textContent = dp.WUERDIGUNG.trim(); ws.textContent = 'Denkmalpflege Kanton Luzern'; }
-      else { w.className = 'wait'; w.textContent = 'Für dieses Objekt ist keine Würdigung erfasst.'; }
+      else { w.className = 'wait'; w.textContent = 'Zu diesem Objekt gibt es noch keine Information.'; }
       const inv = document.getElementById('dInv');
       if (dp.INVENT) { inv.hidden = false; inv.innerHTML = '<b>Verzeichnet in:</b> ' + esc(dp.INVENT.split(';').map(s => s.split(' / ')[0].trim()).join(', ')) + '.'; } else inv.hidden = true;
     }).catch(() => {
       if (openId !== p.id) return;
-      w.className = 'wait'; w.textContent = 'Würdigung konnte nicht geladen werden. Bitte später nochmals versuchen.';
+      w.className = 'wait'; w.textContent = 'Information konnte nicht geladen werden. Bitte später nochmals versuchen.';
     });
   }
   // Foto der Denkmalpflege
@@ -501,15 +511,15 @@
     document.getElementById('dChips').innerHTML = `<div class="chip"><span>Inventarisierte Gebäude</span>${members.length}</div>`;
     ['dMore', 'dInv', 'dBagr'].forEach(id => document.getElementById(id).hidden = true);
     const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc');
-    w.className = 'wait'; w.textContent = 'Würdigung wird geladen …'; ws.textContent = '';
+    w.className = 'wait'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
     document.querySelector('.clabel').textContent = 'Was macht dieses Ensemble besonders?';
     const done = d => { if (openId !== 'G:' + gid) return;
       if (d && d.WUERDIGUNG) { w.className = ''; w.textContent = d.WUERDIGUNG.trim(); ws.textContent = 'Denkmalpflege Kanton Luzern'; }
-      else { w.className = 'wait'; w.textContent = 'Für dieses Ensemble ist keine Würdigung erfasst.'; } };
+      else { w.className = 'wait'; w.textContent = 'Zu diesem Ensemble gibt es noch keine Information.'; } };
     if (grpCache[gid]) done(grpCache[gid]);
     else jsonp(`${DP_URL}13/query?where=${encodeURIComponent("OBJE_ID='{" + gid.toUpperCase() + "}'")}&outFields=WUERDIGUNG&returnGeometry=false&f=json`, 8000)
       .then(d => { grpCache[gid] = d && d.features && d.features[0] ? d.features[0].attributes : {}; done(grpCache[gid]); }).catch(() => done(null));
-    document.getElementById('dSrc').innerHTML = '<b>Ensemble:</b> Baugruppe im Bauinventar des Kantons Luzern. Dazu gehören auch Gebäude, die einzeln nicht inventarisiert sind (im Plan grau).<br><b>Würdigung und Plan:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Umriss:</b> Bauinventar, Baugruppen (Geodatenshop, «Open-By»).';
+    document.getElementById('dSrc').innerHTML = '<b>Ensemble:</b> Baugruppe im Bauinventar des Kantons Luzern. Dazu gehören auch Gebäude, die einzeln nicht inventarisiert sind (im Plan grau).<br><b>Text und Plan:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Umriss:</b> Bauinventar, Baugruppen (Geodatenshop, «Open-By»).';
     document.getElementById('dNearLabel').textContent = 'Gebäude in diesem Ensemble';
     const sorted = members.slice().sort((x, y) => (y.properties.bew - x.properties.bew) || ((x.properties.bj || 9999) - (y.properties.bj || 9999)));
     document.getElementById('dNear').innerHTML = sorted.slice(0, 40).map(m => card(m.properties)).join('');
@@ -535,7 +545,7 @@
     const bg = document.getElementById('dBagr');
     if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.dataset.gid = p.bagr;
       bg.innerHTML = `<span class="bg-k">Gehört zum Ensemble</span><b>${esc(BAGR[p.bagr])}</b><span class="bg-go">›</span>`; } else { bg.hidden = true; bg.dataset.gid = ''; }
-    document.getElementById('dSrc').innerHTML = `<b>Einstufung im Bauinventar:</b> ${esc(BEW[p.bew])}${p.kdv ? ', eingetragen im Kantonalen Denkmalverzeichnis (rechtlich geschützt)' : ''}.<br>` + '<b>Würdigung, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Weiterführende Links:</b> Kulturgüterschutz-Inventar des Bundes (bei gleicher Adresse), Wikipedia und HLS über die KGS-Nummer (Wikidata).<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
+    document.getElementById('dSrc').innerHTML = `<b>Einstufung im Bauinventar:</b> ${esc(BEW[p.bew])}${p.kdv ? ', eingetragen im Kantonalen Denkmalverzeichnis (rechtlich geschützt)' : ''}.<br>` + '<b>Text, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Weiterführende Links:</b> Kulturgüterschutz-Inventar des Bundes (bei gleicher Adresse), Wikipedia und HLS über die KGS-Nummer (Wikidata).<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
       + 'Mehr in der <a href="https://map.geo.lu.ch/kulturgueter/denkmaeler" target="_blank" rel="noopener">Karte des Kantons</a>.';
     const dd = g => (g.properties.lon - p.lon) ** 2 + ((g.properties.lat - p.lat) * 1.5) ** 2;
     const near = ALL.filter(g => g !== f && shown(g.properties)).sort((a, z) => dd(a) - dd(z)).slice(0, 8);
