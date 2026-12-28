@@ -707,6 +707,7 @@
     { t: 'Ensembles', p: 'Orange Flächen sind Ensembles: Häuser, die zusammen ein Ganzes bilden, etwa eine Siedlung oder ein Blockrand. Tippe in die Fläche, um mehr zu erfahren.', at: nearestGroup },
     { t: 'In der Nähe', p: 'Hier stehen die nächsten Objekte, mit Distanz und Richtung. Mit dem Pfeil-Knopf zeigt die App, wo du bist.', at: () => rectOf('#results'), pre: () => setResults(true) },
     { t: 'Zeitreise', p: 'Dreh am Rad und sieh, was zum Beispiel 1900 schon stand, auf Wunsch mit der alten Karte dazu.', at: () => rectOf('#wheel') },
+    { t: 'Themen', p: 'Unter «Themen» findest du Sammlungen wie Bootshäuser, Bienenhäuser oder Mühlen. Tippe auf ein Thema und geh mit «Nächstes» von Objekt zu Objekt.', at: () => rectOf('#tabTours') },
     { t: 'Suchen', p: 'Mit der Lupe findest du Gebäude, Ensembles und Orte.', at: () => rectOf('#searchBtn') },
     { t: 'Hilfe und Quellen', p: 'Unter ? findest du, woher die Inhalte stammen, und diese Einführung.', at: () => rectOf('#helpBtn') },
     { t: 'Viel Spass beim Entdecken!', p: 'Schau dich um: Was steht denn da?', at: () => null, last: true }
