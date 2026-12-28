@@ -564,7 +564,10 @@
       const kgsLine = `<a href="https://map.geo.admin.ch/?layers=ch.babs.kulturgueter&ch.babs.kulturgueter=${esc(nr)}" target="_blank" rel="noopener">Kulturgüterschutz-Inventar des Bundes</a><span class="src">Eintrag KGS-Nr. ${esc(nr)} · Link</span>`;
       const wpLine = url => `<button type="button" class="wp-toggle" data-url="${esc(url)}">Wikipedia <span class="chev">›</span></button><span class="src">Artikel zum Gebäude · Einleitung zum Aufklappen</span><div class="wp-text" hidden></div>`;
       const render = (wp, extra) => { if (openId !== p.id) return;
-        box.innerHTML = '<div class="slabel">Mehr erfahren</div>' + [wp ? wpLine(wp) : null, ...(extra || []), kgsLine].filter(Boolean).map(l => `<div class="more">${l}</div>`).join(''); box.hidden = false; };
+        if (!wp && !(extra || []).length) { box.hidden = true; return; }
+        box.innerHTML = '<div class="slabel">Mehr erfahren</div>' + [wp ? wpLine(wp) : null, ...(extra || [])].filter(Boolean).map(l => `<div class="more">${l}</div>`).join(''); box.hidden = false; };
+      const inv = document.getElementById('dInv'); const kcat = (k.kgs_kategorie || '').split('.')[0];
+      inv.insertAdjacentHTML('beforeend', `<div>Kulturgüterschutz-Inventar des Bundes: KGS-Nr. ${esc(nr)}, Kategorie ${esc(kcat)}${kcat === 'A' ? ' (nationale Bedeutung)' : kcat === 'B' ? ' (regionale Bedeutung)' : ''}.</div>`); inv.hidden = false;
       render(wpKgs ? wpKgs.replace(/^http:/, 'https:') : null);
       if (!nr) return;
       fetchWDbyKGS(nr).then(rows => {
