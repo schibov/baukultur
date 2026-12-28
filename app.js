@@ -697,8 +697,18 @@
       tcard.style.bottom = r && !below ? Math.max(16, innerHeight - r.top + 18) + 'px' : '';
     }, s.pre ? 350 : 0);
   }
-  function tourStart() { ti = 0; tour.hidden = false; tourShow(); }
-  function tourEnd() { tour.hidden = true; try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} }
+  // Vor dem Start alles einblenden, was die Einführung zeigt (auch aus der Vollbild-Kartenansicht); danach den vorherigen Zustand wiederherstellen
+  let tourPrev = null;
+  function tourStart() {
+    tourPrev = { clean: app.classList.contains('clean'), tours: app.classList.contains('tab-tours'), list: app.classList.contains('sheet-open') };
+    app.classList.remove('clean'); if (tourPrev.tours) document.getElementById('tabMap').click();
+    document.getElementById('close').click(); hits.hidden = true; setResults(true);
+    ti = 0; tour.hidden = false; setTimeout(tourShow, 420);
+  }
+  function tourEnd() {
+    tour.hidden = true; try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {}
+    if (tourPrev) { setResults(tourPrev.list); if (tourPrev.clean) app.classList.add('clean'); tourPrev = null; }
+  }
   document.getElementById('tourNext').onclick = () => { if (STEPS[ti].last) tourEnd(); else { ti++; tourShow(); } };
   document.getElementById('tourSkip').onclick = tourEnd;
   document.getElementById('tourBtn').onclick = () => { openHelp(false); setTimeout(tourStart, 350); };
