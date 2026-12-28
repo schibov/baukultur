@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>KGS-Abgleich (Test)</title>
+<style>body{font:13px/1.35 system-ui;margin:12px}pre{white-space:pre-wrap}</style></head>
+<body><pre id="out">läuft …</pre>
+<script>
+const out = document.getElementById('out'); const log = s => out.textContent += '\n' + s;
+const lv95 = (E, N) => { const y = (E - 2600000) / 1e6, x = (N - 1200000) / 1e6;
+  const lon = 2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x * x - 0.0436 * y ** 3;
+  const lat = 16.9023892 + 3.238272 * x - 0.270978 * y * y - 0.002528 * x * x - 0.0447 * y * y * x - 0.0140 * x ** 3;
+  return [lon * 100 / 36, lat * 100 / 36]; };
+const dist = (a, b) => Math.hypot((a[0] - b[0]) * Math.cos(b[1] * Math.PI / 180) * 111320, (a[1] - b[1]) * 111320);
+const normAdr = s => (s || '').toLowerCase().replace(/str\.(?=\s|$)/g, 'strasse').replace(/[.\-\s]+/g, ' ').trim();
+const STOP = new Set(('kirche kapelle pfarrkirche wohnhaus bauernhaus gebäude strasse brücke schulhaus luzern ehemalige ehemaliger ehemaliges ehemals '
+ + 'speicher kloster schloss hotel restaurant gasthaus wirtschaft villa scheune ökonomiegebäude pfarrhaus friedhof brunnen kapelle '
+ + 'katholische reformierte christkatholische römisch-katholische anlage gebäuden nebengebäude nebengebäuden mitsamt sowie inklusive heiligen').split(' '));
+const words = s => new Set((s || '').toLowerCase().split(/[^a-zäöüéèàâ]+/).filter(w => w.length >= 7 && !STOP.has(w)));
+const NEAR_RX = /\b(bei|beim|vor|neben|gegenüber|hinter|unterhalb|oberhalb)\b/i;
+const MAXD = 60;
+(async () => {
+  out.textContent = '';
+  const obj = (await (await fetch('../data/objekte.geojson')).json()).features.map(f => f.properties).filter(p => p.bew >= 2 || p.kdv);
+  log('Objekte (sichtbar): ' + obj.length);
+  // KGS Kanton LU
+  const kj = await (await fetch('https://api3.geo.admin.ch/rest/services/api/MapServer/find?layer=ch.babs.kulturgueter&searchField=kanton&searchText=LU&contains=false&returnGeometry=false&lang=de')).json();
+  const kgs = (kj.results || []).map(r => r.attributes).filter(a => a && a.kanton === 'LU' && !/^(Sammlungen|Archäologie)/.test(a.objektart_de_list || ''));
+  log('KGS-Einträge LU (ohne Sammlungen/Archäologie): ' + kgs.length + ' (A: ' + kgs.filter(a => /^A/.test(a.kgs_kategorie)).length + ')');
+  // Wikidata über QLever
+  let wd = {};
+  try {
+    const q = `PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX wd: <http://www.wikidata.org/entity/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX schema: <http://schema.org/>
+SELECT ?k (SAMPLE(?wpx) AS ?wp) (GROUP_CONCAT(DISTINCT ?who; separator="; ") AS ?people) (SAMPLE(?h) AS ?hls) WHERE {
+ ?i wdt:P381 ?k . ?i wdt:P131* wd:Q12121 .
+ OPTIONAL { ?wpx schema:about ?i ; schema:isPartOf <https://de.wikipedia.org/> }
+ OPTIONAL { ?i wdt:P902 ?h }
+ OPTIONAL { VALUES ?pp { wdt:P84 wdt:P88 wdt:P170 } ?i ?pp ?pv . ?pv rdfs:label ?pl FILTER(lang(?pl)="de") BIND(CONCAT(STR(?pl), IF(EXISTS{?pv wdt:P902 ?x}, " (HLS)", "")) AS ?who) }
+} GROUP BY ?k`;
+    const r = await (await fetch('https://qlever.dev/api/wikidata?query=' + encodeURIComponent(q))).json();
+    r.results.bindings.forEach(b => { wd[String(parseInt(b.k.value, 10))] = { wp: b.wp && decodeURIComponent(b.wp.value.split('/wiki/')[1]), people: b.people && b.people.value, hls: b.hls && b.hls.value }; });
+    log('Wikidata-Einträge mit KGS-Nr. im Kanton: ' + Object.keys(wd).length);
+  } catch (e) { log('Wikidata-Fehler: ' + e); }
+  const res = { adr: [], name: [], none: [] }, objHits = {};
+  kgs.forEach(a => {
+    const nr = String(a.kgs_nr).replace(/\D/g, ''), pt = lv95(a.x, a.y), aw = words(a.beschreibung);
+    const adrs = (a.adresse_list || '').split(/[;,]\s*(?=\D)/).flatMap(x => { const m = x.match(/^(.*?)(\d+\w?(?:\s*,\s*\d+\w?)*)\s*$/); return m ? m[2].split(/\s*,\s*/).map(n => normAdr(m[1] + n)) : [normAdr(x)]; });
+    const cand = obj.filter(p => p.gem === a.gemeinde || p.gem === a.ehemaligegemeinde).map(p => ({ p, d: dist([p.lon, p.lat], pt) })).filter(c => c.d <= 400);
+    const byAdr = cand.filter(c => c.p.adr && adrs.includes(normAdr(c.p.adr)));
+    const byName = cand.filter(c => c.d <= MAXD && !byAdr.includes(c) && !NEAR_RX.test(c.p.name || '') && [...words(c.p.name)].some(w => aw.has(w)));
+    const w = wd[nr] || {}, wtxt = (w.wp ? 'WP: ' + w.wp : 'WP: –') + (w.people ? ' | Pers: ' + w.people : '') + (w.hls ? ' | HLS-Bau' : '');
+    const row = `${nr} ${a.kgs_kategorie[0]} | ${a.gemeinde} | ${a.beschreibung} [${a.adresse_list}] | ${wtxt}`;
+    if (byAdr.length) res.adr.push(row + '\n   ADR → ' + byAdr.map(c => `${c.p.name} [${c.p.adr}] ${Math.round(c.d)}m`).join(' ; ')
+      + (byName.length ? '\n   +NAME → ' + byName.map(c => `${c.p.name} [${c.p.adr || '–'}] ${Math.round(c.d)}m`).join(' ; ') : ''));
+    else if (byName.length) res.name.push(row + '\n   NAME → ' + byName.map(c => `${c.p.name} [${c.p.adr || '–'}] ${Math.round(c.d)}m`).join(' ; '));
+    else { const near = cand.sort((x, y) => x.d - y.d).slice(0, 2); res.none.push(row + '\n   nächste: ' + near.map(c => `${c.p.name} [${c.p.adr || '–'}] ${Math.round(c.d)}m`).join(' ; ')); }
+    [...byAdr, ...byName].forEach(c => { (objHits[c.p.id] = objHits[c.p.id] || []).push(nr); });
+  });
+  const multi = Object.entries(objHits).filter(([, v]) => v.length > 1);
+  log(`\nTreffer Adresse: ${res.adr.length} · nur Name+Nähe (neu): ${res.name.length} · kein Treffer: ${res.none.length} · Objekte mit >1 KGS: ${multi.length}`);
+  log(`Mit Wikipedia: Adresse ${res.adr.filter(r => !r.includes('WP: –')).length}, Name ${res.name.filter(r => !r.includes('WP: –')).length}, ohne Treffer ${res.none.filter(r => !r.includes('WP: –')).length}`);
+  log('\n=== NEU: NAME + NÄHE ===\n' + res.name.join('\n'));
+  log('\n=== MEHRFACH ===\n' + multi.map(([id, v]) => obj.find(p => p.id === id).name + ' → ' + v.join(', ')).join('\n'));
+  log('\n=== KEIN TREFFER (mit Wikipedia) ===\n' + res.none.filter(r => !r.includes('WP: –')).join('\n'));
+  log('\n=== ADRESSE ===\n' + res.adr.join('\n'));
+  log('\n=== KEIN TREFFER (ohne Wikipedia) ===\n' + res.none.filter(r => r.includes('WP: –')).join('\n'));
+  log('\nFERTIG');
+})().catch(e => log('FEHLER ' + e));
+</script></body></html>
