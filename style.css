@@ -247,3 +247,19 @@ button{font:inherit;color:inherit}
 .hsheet .hsrc{margin:0 0 12px;padding-left:18px;font-size:13.5px;line-height:1.45}
 .hsheet .hsrc li{margin-bottom:6px}
 .hsheet a{color:var(--orange-t)}
+
+/* Einführung */
+.tour{position:absolute;inset:0;z-index:60}
+.tour[hidden]{display:none}
+.tour-hole{position:absolute;box-shadow:0 0 0 9999px rgba(10,12,14,.62);border:2.5px solid #FF6B1A;transition:all .35s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.tour-hole.none{border-color:transparent}
+.tour-card{position:absolute;left:16px;right:16px;background:#fff;border-radius:18px;padding:16px 18px 14px;box-shadow:0 12px 40px rgba(0,0,0,.35);transition:top .35s,bottom .35s}
+.tour-card h4{margin:6px 0 6px;font-size:18px;font-weight:800}
+.tour-card p{margin:0 0 14px;font-size:15px;line-height:1.45;color:#222}
+.tour-dots{display:flex;gap:5px}
+.tour-dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}
+.tour-dots i.on{background:#FF6B1A;width:16px;border-radius:3px}
+.tour-btns{display:flex;justify-content:space-between;align-items:center}
+.tour-btns button{border:0;background:none;font-size:15px;font-weight:600;color:var(--muted);padding:8px 4px;cursor:pointer}
+.tour-btns .next{background:#FF6B1A;color:#fff;border-radius:999px;padding:10px 20px;margin-left:auto}
+.tour-start{width:100%;border:1.5px solid var(--line);border-radius:14px;background:#fff;font-size:15px;font-weight:700;padding:13px;margin-bottom:8px;cursor:pointer}

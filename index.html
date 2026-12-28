@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Was steht da?">
+<meta name="apple-mobile-web-app-title" content="Luzerner Baukultur">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=sw1">
+<link rel="stylesheet" href="style.css?v=tour2">
 </head>
 <body>
 <div id="app">
@@ -100,6 +100,9 @@
   </nav>
 
   <!-- Filter -->
+  <div class="tour" id="tour" hidden><div class="tour-hole" id="tourHole"></div>
+    <div class="tour-card" id="tourCard"><div class="tour-dots" id="tourDots"></div><h4 id="tourT"></h4><p id="tourP"></p>
+      <div class="tour-btns"><button type="button" id="tourSkip">Überspringen</button><button type="button" class="next" id="tourNext">Weiter</button></div></div></div>
   <div class="scrim" id="scrim"></div>
   <button class="help-btn" id="helpBtn" type="button" aria-label="Hilfe, Quellen und Impressum">?</button>
   <div class="map-credit">© swisstopo</div>
@@ -107,7 +110,7 @@
     <div class="grip"></div>
     <h3>Über diese App</h3>
     <p class="proto">Prototyp. Ein privates Projekt, keine App der Denkmalpflege des Kantons Luzern.</p>
-    <p>«Was steht denn da?» zeigt Häuser, Höfe, Brücken und Ensembles aus dem Bauinventar des Kantons Luzern, mit Fotos und Informationen der Fachleute.</p>
+    <p>«Was steht denn da?» zeigt die schützens- und erhaltenswerten Bauten und Objekte im Kanton Luzern: Wohn- und Bauernhäuser, Kirchen und Kapellen, öffentliche Bauten, Gewerbe- und Industriebauten, Brücken, Brunnen, Wegkreuze und weitere Objekte, dazu Ensembles von zusammengehörenden Bauten. Grundlage sind das Bauinventar und das Kantonale Denkmalverzeichnis. Gezeigt werden nur Objekte, zu denen die Denkmalpflege eine Information veröffentlicht hat.</p>
     <div class="flabel">Woher die Inhalte stammen</div>
     <ul class="hsrc">
       <li><b>Objekte, Einstufung, Ensembles:</b> Bauinventar und Kantonales Denkmalverzeichnis, Kanton Luzern (offene Geodaten)</li>
@@ -121,6 +124,7 @@
     <p class="small">Dein Standort wird nur auf deinem Gerät verwendet und nicht gespeichert oder weitergegeben. Keine Werbung, keine Analyse-Tools, keine Cookies. Beim Laden von Karten, Fotos und Texten erhalten die Server von swisstopo, Kanton Luzern und Wikimedia technisch bedingt deine IP-Adresse.</p>
     <div class="flabel">Impressum</div>
     <p class="small"><b>Ueli Bischof Kommunikation</b><br>Konzept, Entwicklung und Realisierung<br><a href="https://uelibischof.ch" target="_blank" rel="noopener">uelibischof.ch</a> · 2027</p>
+    <button class="tour-start" id="tourBtn" type="button">Einführung ansehen</button>
     <button class="fdone" id="hdone" type="button">Schliessen</button>
   </div>
   <div class="fsheet" id="fsheet" aria-hidden="true">
@@ -171,6 +175,6 @@
   <div class="lb-cap" id="lbCap"></div>
 </div>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=sw1"></script>
+<script src="app.js?v=tour2"></script>
 </body>
 </html>

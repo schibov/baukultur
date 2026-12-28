@@ -653,6 +653,57 @@
   document.getElementById('helpBtn').onclick = () => openHelp(true);
   document.getElementById('hdone').onclick = () => openHelp(false);
   document.getElementById('scrim').onclick = () => { openFilter(false); openHelp(false); };
+
+  // ---------- Einführung (Coach-Marks). Im Prototyp nur über «?»; in der definitiven App beim ersten Start (TOUR_AUTO).
+  const TOUR_AUTO = false, TOUR_KEY = 'seenTour';
+  const tour = document.getElementById('tour'), hole = document.getElementById('tourHole'), tcard = document.getElementById('tourCard');
+  const rectOf = sel => { const el = document.querySelector(sel); if (!el || el.offsetParent === null) return null; return el.getBoundingClientRect(); };
+  const onMap = (lon, lat, r, dy = 0) => { const m = document.getElementById('map').getBoundingClientRect(), pt = map.project([lon, lat]);
+    const x = m.left + pt.x, y = m.top + pt.y + dy; return (x > 30 && x < innerWidth - 30 && y > 110 && y < innerHeight - 330) ? { left: x - r, top: y - r, width: 2 * r, height: 2 * r, round: 1 } : null; };
+  const nearestPin = () => {
+    const cx = innerWidth / 2, cy = innerHeight * 0.4, dd = r => ((r.left + r.width / 2) - cx) ** 2 + ((r.top + r.height / 2) - cy) ** 2;
+    const pp = [...document.querySelectorAll('.ppin')].map(el => el.getBoundingClientRect()).filter(r => r.top > 110 && r.bottom < innerHeight - 330);
+    if (pp.length) { const r = pp.sort((x, y) => dd(x) - dd(y))[0]; return { left: r.left - 4, top: r.top - 4, width: r.width + 8, height: r.height + 8, round: 1 }; }
+    let fs = []; try { fs = map.queryRenderedFeatures({ layers: ['pins'] }); } catch (e) {}
+    const rs = fs.map(f => onMap(f.geometry.coordinates[0], f.geometry.coordinates[1], 26, -21)).filter(Boolean);
+    return rs.sort((x, y) => dd(x) - dd(y))[0] || null; };
+  const nearestGroup = () => { const c = map.getCenter(); let best = null, bd = 1e9;
+    GRP.forEach(f => { const g = f.properties, d = (g.lon - c.lng) ** 2 + (g.lat - c.lat) ** 2; if (d < bd) { bd = d; best = g; } });
+    return best && map.getZoom() >= 14.5 && onMap(best.lon, best.lat, 54); };
+  const STEPS = [
+    { t: 'Willkommen', p: 'Die Karte zeigt Häuser, Höfe, Brücken und mehr aus dem Bauinventar des Kantons Luzern. Jeder Pin ist ein Bau, die Farbe zeigt das Baujahr: je dunkler, desto älter.', at: () => rectOf('#legend') },
+    { t: 'Antippen', p: 'Tippe auf einen Pin: Du siehst Foto, Information und Baujahr. Ganz nah zeigen die Pins gleich das Foto.', at: nearestPin },
+    { t: 'Ensembles', p: 'Orange Flächen sind Ensembles: Häuser, die zusammen ein Ganzes bilden, etwa eine Siedlung oder ein Blockrand. Tippe in die Fläche, um mehr zu erfahren.', at: nearestGroup },
+    { t: 'In der Nähe', p: 'Hier stehen die nächsten Objekte, mit Distanz und Richtung. Mit dem Pfeil-Knopf zeigt die App, wo du bist.', at: () => rectOf('#results'), pre: () => setResults(true) },
+    { t: 'Zeitreise', p: 'Dreh am Rad und sieh, was zum Beispiel 1900 schon stand, auf Wunsch mit der alten Karte dazu.', at: () => rectOf('#wheel') },
+    { t: 'Suchen', p: 'Mit der Lupe findest du Gebäude, Ensembles und Orte.', at: () => rectOf('#searchBtn') },
+    { t: 'Hilfe und Quellen', p: 'Unter ? findest du, woher die Inhalte stammen, und diese Einführung.', at: () => rectOf('#helpBtn') },
+    { t: 'Viel Spass beim Entdecken!', p: 'Schau dich um: Was steht denn da?', at: () => null, last: true }
+  ];
+  let ti = 0;
+  function tourShow() {
+    const s = STEPS[ti]; if (s.pre) s.pre();
+    setTimeout(() => {
+      let r = s.at(); const pad = r && r.round ? 0 : 6;
+      if (r) { Object.assign(hole.style, { display: 'block', left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + 2 * pad + 'px', height: r.height + 2 * pad + 'px', borderRadius: r.round ? '50%' : '16px' }); hole.classList.remove('none'); }
+      else { Object.assign(hole.style, { left: '50%', top: '45%', width: '0px', height: '0px' }); hole.classList.add('none'); }
+      document.getElementById('tourT').textContent = s.t; document.getElementById('tourP').textContent = s.p;
+      document.getElementById('tourDots').innerHTML = STEPS.map((_, i) => `<i class="${i === ti ? 'on' : ''}"></i>`).join('');
+      document.getElementById('tourNext').textContent = s.last ? 'Los geht’s' : 'Weiter';
+      document.getElementById('tourSkip').hidden = !!s.last;
+      // Karte oben oder unten, je nachdem wo die Stelle liegt
+      const below = r ? (r.top + r.height / 2) < innerHeight * 0.45 : false;
+      tcard.style.top = r ? (below ? Math.min(innerHeight - 260, r.top + r.height + 18) + 'px' : '') : '32%';
+      tcard.style.bottom = r && !below ? Math.max(16, innerHeight - r.top + 18) + 'px' : '';
+    }, s.pre ? 350 : 0);
+  }
+  function tourStart() { ti = 0; tour.hidden = false; tourShow(); }
+  function tourEnd() { tour.hidden = true; try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {} }
+  document.getElementById('tourNext').onclick = () => { if (STEPS[ti].last) tourEnd(); else { ti++; tourShow(); } };
+  document.getElementById('tourSkip').onclick = tourEnd;
+  document.getElementById('tourBtn').onclick = () => { openHelp(false); setTimeout(tourStart, 350); };
+  window.addEventListener('resize', () => { if (!tour.hidden) tourShow(); });
+  if (TOUR_AUTO) { try { if (!localStorage.getItem(TOUR_KEY)) document.getElementById('startBtn').addEventListener('click', () => setTimeout(tourStart, 2600)); } catch (e) {} }
   document.getElementById('fsheet').addEventListener('click', e => {
     const b = e.target.closest('.seg button'); if (!b) return;
     const seg = b.parentElement, k = seg.dataset.k, v = b.dataset.v;
