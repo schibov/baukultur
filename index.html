@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=thema4">
+<link rel="stylesheet" href="style.css?v=thema5">
 </head>
 <body>
 <div id="app">
@@ -89,12 +89,11 @@
     </div>
   </div>
 
-  <div class="themebar ui" id="themeBar" hidden>
+  <div class="themebar" id="themeBar" hidden>
+    <button type="button" id="thBack" class="tb-back">‹ Themen</button>
     <div class="tb-tx"><b id="thTitle"></b><span id="thCount"></span></div>
-    <button type="button" id="thPrev" aria-label="Vorheriges Objekt">‹</button>
-    <button type="button" class="next" id="thNext">Nächstes ›</button>
-    <button type="button" id="thEnd" aria-label="Thema beenden">✕</button>
   </div>
+  <div class="themerow" id="themeRow"></div>
 
   <nav class="tabbar ui">
     <button class="tab on" id="tabMap" type="button">
@@ -174,6 +173,7 @@
       <div class="slabel" id="dNearLabel">In der Nähe</div>
       <div class="near" id="dNear"></div>
     </div>
+    <div class="thnav" id="thNav"><button type="button" id="thPrev" aria-label="Vorheriges Objekt">‹</button><span id="thPos"></span><button type="button" id="thNext" aria-label="Nächstes Objekt">›</button></div>
   </div>
 </div>
 <div id="lightbox" aria-hidden="true">
@@ -183,6 +183,6 @@
   <div class="lb-cap" id="lbCap"></div>
 </div>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=thema4"></script>
+<script src="app.js?v=thema5"></script>
 </body>
 </html>

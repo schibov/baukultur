@@ -194,7 +194,7 @@
       paint: { 'icon-opacity': ['case', ['==', ['get', 'u'], 1], 0.45, 1] } });
 
     ['fill', 'lines', 'pins'].forEach(l => {
-      map.on('click', l, e => open(e.features[0].properties.id));
+      map.on('click', l, e => { const id = e.features[0].properties.id; if (theme) { const i = tOrder.findIndex(p => p.id === id); if (i >= 0) { goTheme(i); } } open(id); });
       map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer');
       map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
     });
@@ -733,7 +733,7 @@
   let tourPrev = null;
   function tourStart() {
     tourPrev = { clean: app.classList.contains('clean'), tours: app.classList.contains('tab-tours'), list: app.classList.contains('sheet-open') };
-    app.classList.remove('clean'); if (tourPrev.tours) document.getElementById('tabMap').click();
+    app.classList.remove('clean'); if (theme) endTheme(false); if (tourPrev.tours) document.getElementById('tabMap').click();
     document.getElementById('close').click(); hits.hidden = true; setResults(true);
     ti = 0; tour.hidden = false; setTimeout(tourShow, 420);
   }
@@ -767,12 +767,18 @@
       lead: 'Mühlen sind Zeugen des Müllerhandwerks und der Getreideverarbeitung, oft an einem Bach gelegen, dessen Wasserkraft sie antrieb. Viele prägen als stattliche Bauten den Dorfkern; einige reichen ins 16. und 17. Jahrhundert zurück und gehören zu den ältesten gemauerten Bauten ihrer Gemeinde. Die Mühle in Reiden war früher die bedeutendste Landmühle im Staat Luzern; das Mühlenensemble in Emmen ist der vollständigst erhaltene Mühlenbetrieb aus der Zeit vor dem Zweiten Weltkrieg im Kanton.',
       src: 'Verdichtet aus den Informationen der Denkmalpflege Kanton Luzern zu den einzelnen Mühlen.' }
   ];
-  const tbar = document.getElementById('themeBar');
-  let tOrder = [], tPos = -1;
-  // Reihenfolge zum «Fliegen»: Kette von Nachbar zu Nachbar, beginnend im Norden
-  function chain(ps) { const rest = ps.slice().sort((x, y) => y.lat - x.lat), out = [rest.shift()];
-    while (rest.length) { const l = out[out.length - 1]; let bi = 0, bd = 1e9; rest.forEach((p, i) => { const d = distM(l.lon, l.lat, p.lon, p.lat); if (d < bd) { bd = d; bi = i; } }); out.push(rest.splice(bi, 1)[0]); }
-    return out; }
+  const tbar = document.getElementById('themeBar'), trow = document.getElementById('themeRow');
+  let tOrder = [], tPos = 0, tScrollT = 0, tSilent = false;
+  // Reihenfolge: von Nachbar zu Nachbar, beginnend beim nächsten Objekt (mit Standort) bzw. im Norden
+  function chain(ps) {
+    const rest = ps.slice(); if (!rest.length) return [];
+    let si = 0;
+    if (me) { let bd = 1e12; rest.forEach((p, i) => { const d = distM(me.lon, me.lat, p.lon, p.lat); if (d < bd) { bd = d; si = i; } }); }
+    else rest.forEach((p, i) => { if (p.lat > rest[si].lat) si = i; });
+    const out = [rest.splice(si, 1)[0]];
+    while (rest.length) { const l = out[out.length - 1]; let bi = 0, bd = 1e12; rest.forEach((p, i) => { const d = distM(l.lon, l.lat, p.lon, p.lat); if (d < bd) { bd = d; bi = i; } }); out.push(rest.splice(bi, 1)[0]); }
+    return out;
+  }
   function renderThemes() {
     document.getElementById('themeList').innerHTML = THEMES.map(t => {
       const ps = ALL.map(f => f.properties).filter(t.match), gem = {};
@@ -782,28 +788,45 @@
       return `<button type="button" class="theme" data-t="${t.id}"><div class="th-ph">${th}</div><div class="th-tx"><h3>${esc(t.title)}</h3><p class="th-lead">${esc(t.lead)}</p><p class="th-n">${ps.length} Objekte, am meisten in ${esc(top)}</p><small>${esc(t.src)}</small></div></button>`;
     }).join('');
   }
+  const tCard = (p, i) => `<button type="button" class="tcard" data-i="${i}"><span class="tc-ph" style="--c:${colOf(p)}"><img alt="" loading="lazy" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="this.remove()"></span><span class="tc-tx"><small>${i + 1} von ${tOrder.length}</small><b>${esc(titleOf(p))}</b><span>${esc([p.gem, yearTxt(p)].filter(Boolean).join(' · '))}</span></span></button>`;
+  // Ebene 1: Übersicht – Karte nur mit dem Thema, unten Kartenreihe zum Wischen
   function startTheme(id) {
     theme = THEMES.find(t => t.id === id); if (!theme) return;
-    tOrder = chain(ALL.map(f => f.properties).filter(p => theme.match(p) && passes(p))); tPos = -1;
-    document.getElementById('tabMap').click(); applyFilter();
+    applyFilter();
+    tOrder = chain(ALL.map(f => f.properties).filter(p => theme.match(p) && passes(p) && existed(p))); tPos = 0;
     document.getElementById('thTitle').textContent = theme.title; document.getElementById('thCount').textContent = tOrder.length + ' Objekte';
-    tbar.hidden = false; app.classList.add('theme-on');
+    trow.innerHTML = tOrder.map(tCard).join(''); trow.scrollLeft = 0;
+    tbar.hidden = false; app.classList.add('theme-on'); map.resize();
     const xs = tOrder.map(p => p.lon), ys = tOrder.map(p => p.lat);
-    map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { top: 150, bottom: 300, left: 40, right: 60 }, duration: 1200, maxZoom: 15 });
+    map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { top: 120, bottom: 230, left: 40, right: 40 }, duration: 1000, maxZoom: 15 });
+    if (tOrder[0]) mark(tOrder[0]);
   }
-  function stepTheme(d) {
-    if (!tOrder.length) return; tPos = (tPos + d + tOrder.length) % tOrder.length; const p = tOrder[tPos];
-    document.getElementById('thCount').textContent = `${tPos + 1} von ${tOrder.length}`;
-    document.getElementById('close').click();
-    map.flyTo({ center: [p.lon, p.lat], zoom: 17, duration: 1600, essential: true }); map.once('moveend', () => open(p.id));
+  // zu Objekt i wechseln: Karte fliegt mit, Pin markiert; im Detail wechselt nur der Inhalt
+  function goTheme(i, fromRow) {
+    if (!tOrder.length) return; tPos = (i + tOrder.length) % tOrder.length; const p = tOrder[tPos];
+    mark(p);
+    map.flyTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 16), duration: 900, essential: true,
+      padding: sheet.classList.contains('open') ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: 80, bottom: 200, left: 0, right: 0 } });
+    if (!fromRow) { const c = trow.children[tPos]; if (c) { tSilent = true; trow.scrollTo({ left: c.offsetLeft - 16, behavior: 'smooth' }); setTimeout(() => tSilent = false, 600); } }
+    if (sheet.classList.contains('open')) { open(p.id); sheet.scrollTop = 0; }
+    navUpdate();
   }
-  function endTheme() { theme = null; tbar.hidden = true; app.classList.remove('theme-on'); applyFilter(); }
+  function navUpdate() { document.getElementById('thPos').textContent = `${tPos + 1} von ${tOrder.length}`; }
+  trow.addEventListener('scroll', () => { if (tSilent) return; clearTimeout(tScrollT); tScrollT = setTimeout(() => {
+    const w = trow.children[0] ? trow.children[0].offsetWidth + 10 : 1; const i = Math.round(trow.scrollLeft / w);
+    if (i !== tPos) goTheme(i, true); }, 140); });
+  trow.addEventListener('click', e => { const c = e.target.closest('.tcard'); if (!c) return; const i = +c.dataset.i;
+    if (i !== tPos) goTheme(i); open(tOrder[i].id); });
+  function endTheme(toList) {
+    theme = null; tbar.hidden = true; app.classList.remove('theme-on'); document.getElementById('close').click(); applyFilter();
+    if (toList) { renderThemes(); app.classList.add('tab-tours'); tabs('tabTours'); }
+  }
   document.getElementById('themeList').addEventListener('click', e => { const b = e.target.closest('.theme'); if (b) startTheme(b.dataset.t); });
-  document.getElementById('thPrev').onclick = () => stepTheme(-1);
-  document.getElementById('thNext').onclick = () => stepTheme(1);
-  document.getElementById('thEnd').onclick = endTheme;
-  document.getElementById('tabMap').onclick = () => { app.classList.remove('tab-tours'); tabs('tabMap'); };
-  document.getElementById('tabTours').onclick = () => { renderThemes(); app.classList.add('tab-tours'); tabs('tabTours'); };
+  document.getElementById('thBack').onclick = () => endTheme(true);
+  document.getElementById('thPrev').onclick = () => goTheme(tPos - 1);
+  document.getElementById('thNext').onclick = () => goTheme(tPos + 1);
+  document.getElementById('tabMap').onclick = () => { if (theme) endTheme(false); app.classList.remove('tab-tours'); tabs('tabMap'); };
+  document.getElementById('tabTours').onclick = () => { if (theme) { endTheme(true); return; } renderThemes(); app.classList.add('tab-tours'); tabs('tabTours'); };
   const tabs = id => document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === id));
 
   // ---------- Suche

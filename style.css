@@ -293,14 +293,32 @@ button{font:inherit;color:inherit}
 .th-tx h3{margin:0 0 4px;font-size:18px;font-weight:800}
 .th-tx p{margin:0 0 4px;font-size:13.5px;line-height:1.35;color:#333}
 .th-tx small{display:block;font-size:11.5px;line-height:1.35;color:var(--muted)}
-.themebar{position:absolute;left:12px;right:12px;z-index:16;top:calc(env(safe-area-inset-top) + 64px);display:flex;align-items:center;gap:6px;background:#111;color:#fff;border-radius:16px;padding:8px 8px 8px 14px;box-shadow:0 6px 20px -6px rgba(0,0,0,.5)}
-.themebar[hidden]{display:none}
-.themebar .tb-tx{flex:1;min-width:0;display:flex;flex-direction:column}
-.themebar .tb-tx b{font-size:15px}
-.themebar .tb-tx span{font-size:12px;color:#bbb}
-.themebar button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:10px;height:36px;min-width:36px;font:600 15px Inter,sans-serif;cursor:pointer;padding:0 10px}
-.themebar button.next{background:#FF6B1A}
-#app.theme-on .legend{top:calc(env(safe-area-inset-top) + 124px)}
-#app.theme-on .rightcol{transform:translateY(62px)}
 .th-tx .th-lead{font-size:14px;line-height:1.45;color:#222;margin:0 0 6px}
 .th-tx .th-n{font-size:12.5px;font-weight:600;color:var(--orange-t);margin:0 0 3px}
+
+/* Thema: eigener Bereich (Reiter «Themen» bleibt aktiv) */
+#app.theme-on #tours{opacity:0;pointer-events:none}
+#app.theme-on .legend,#app.theme-on .rightcol,#app.theme-on .results,#app.theme-on .topbar,#app.theme-on .clean-btn,#app.theme-on #hits{display:none}
+#app.theme-on .help-btn,#app.theme-on .map-credit{display:none}
+.themebar{position:absolute;left:12px;right:12px;z-index:16;top:calc(max(12px,env(safe-area-inset-top)) + 4px);display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:8px 14px 8px 8px;box-shadow:0 6px 20px -8px rgba(0,0,0,.35)}
+.themebar[hidden]{display:none}
+.themebar .tb-back{border:0;background:var(--stone);color:var(--ink);border-radius:10px;height:38px;padding:0 12px;font:700 14.5px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.themebar .tb-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.themebar .tb-tx b{font-size:16px}
+.themebar .tb-tx span{font-size:12px;color:var(--muted)}
+.themerow{position:absolute;left:0;right:0;bottom:calc(var(--tabh) + 10px);z-index:16;display:none;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 16px 6px;scrollbar-width:none}
+.themerow::-webkit-scrollbar{display:none}
+#app.theme-on .themerow{display:flex}
+.tcard{flex:none;width:calc(100% - 64px);max-width:340px;scroll-snap-align:start;scroll-margin-left:16px;display:flex;gap:12px;align-items:center;text-align:left;border:0;background:#fff;border-radius:18px;padding:10px;box-shadow:0 6px 20px -8px rgba(0,0,0,.35);font:inherit;color:var(--ink);cursor:pointer}
+.tc-ph{position:relative;width:86px;height:86px;flex:none;border-radius:12px;overflow:hidden;background:var(--c)}
+.tc-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tc-tx{display:flex;flex-direction:column;min-width:0}
+.tc-tx small{font-size:11.5px;font-weight:700;color:var(--orange-t);letter-spacing:.03em}
+.tc-tx b{font-size:16px;line-height:1.25;margin:2px 0}
+.tc-tx span{font-size:13px;color:var(--muted)}
+/* Ebene 2: feste Leiste im Detail */
+.thnav{display:none}
+#app.theme-on .thnav{display:flex;position:sticky;bottom:0;z-index:5;align-items:center;justify-content:space-between;gap:10px;background:#111;color:#fff;margin:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.thnav button{border:0;background:#FF6B1A;color:#fff;border-radius:12px;width:56px;height:42px;font:700 22px/1 Inter,sans-serif;cursor:pointer}
+.thnav button:first-child{background:rgba(255,255,255,.16)}
+.thnav span{font-weight:700;font-size:15px}
