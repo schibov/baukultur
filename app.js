@@ -303,7 +303,7 @@
   function list() {
     if (!map.getSource('pts')) return;
     const o = me || (() => { const c = map.getCenter(); return { lon: c.lng, lat: c.lat }; })();
-    document.querySelector('#resultsHead h2').textContent = theme ? theme.title + (me ? ' in deiner Nähe' : ' in der Nähe') : me ? 'In deiner Nähe' : 'In der Nähe';
+    document.querySelector('#resultsHead h2').textContent = theme ? 'Weitere ' + theme.title : me ? 'In deiner Nähe' : 'In der Nähe';
     if (!me && !theme && map.getZoom() < 13.5) { count.textContent = '–'; row.innerHTML = '<div class="empty">Näher heranzoomen oder Standort einschalten.</div>'; return; }
     const near = [];
     ALL.forEach(f => { const p = f.properties; if (!shown(p)) return; const d = distM(o.lon, o.lat, p.lon, p.lat); near.push([d, p]); });
@@ -756,9 +756,15 @@
   // ---------- Tabs
   // ---------- Themen (Test): Sammlungen nach Baugattung aus dem Bauinventar. Keine eigenen Texte: nur Fakten aus den Daten, Einführung folgt von der Denkmalpflege.
   const THEMES = [
-    { id: 'boot', title: 'Bootshäuser', match: p => /bootshaus/i.test(p.typ || ''), src: 'Einführung der Denkmalpflege möglich aus «Berichte!» 2020/13, Rubrik «zum Glück inventarisiert»: «Bootshäuser».' },
-    { id: 'biene', title: 'Bienenhäuser', match: p => /bienenhaus/i.test(p.typ || ''), src: 'Einführung der Denkmalpflege folgt.' },
-    { id: 'muehle', title: 'Mühlen', match: p => /^mühle$/i.test(p.typ || ''), src: 'Einführung der Denkmalpflege folgt.' }
+    { id: 'boot', title: 'Bootshäuser', match: p => /bootshaus/i.test(p.typ || ''),
+      lead: 'Seit dem 17. Jahrhundert entdeckten Patriziat und Bürgertum das Seeufer als Erholungslandschaft, etwa auf der Horwer Halbinsel und um das Meggenhorn. Zu den Landsitzen und Villen gehörte oft ein Bootshaus. Aus dem einfachen Schutzbau wurde ein repräsentativer Bau, teils mit Wohnräumen, Hafenmauern und reicher Detaillierung, wie bei Schloss Meggenhorn oder der Villa Kreuzfluh. Um 1900 kamen private Badehäuschen dazu; 1933 entstand an der Luzerner Seebucht ein Boots- und Badehaus im Stil des Neuen Bauens.',
+      src: 'Verdichtet aus: Mathias Steinmann, «Bootshäuser», Berichte! 2020/13, Denkmalpflege Kanton Luzern.' },
+    { id: 'biene', title: 'Bienenhäuser', match: p => /bienenhaus/i.test(p.typ || ''),
+      lead: 'Bienenhäuser sind kleine Nebenbauten auf Bauernhöfen, die meisten aus dem frühen 20. Jahrhundert. Viele zeigen sorgfältig gearbeitete Holzdetails im Schweizer Holzstil, manche kontrastreiche Farben und reichen Dekor. Sie sind Vertreter einer selten werdenden Baugattung. Das auffälligste, die «Villa Stichmeinnicht» in Römerswil von 1930, bringt den Stolz des Imkers und die Wertschätzung für die Bienen baulich zum Ausdruck.',
+      src: 'Verdichtet aus den Informationen der Denkmalpflege Kanton Luzern zu den einzelnen Bienenhäusern.' },
+    { id: 'muehle', title: 'Mühlen', match: p => /^mühle$/i.test(p.typ || ''),
+      lead: 'Mühlen sind Zeugen des Müllerhandwerks und der Getreideverarbeitung, oft an einem Bach gelegen, dessen Wasserkraft sie antrieb. Viele prägen als stattliche Bauten den Dorfkern; einige reichen ins 16. und 17. Jahrhundert zurück und gehören zu den ältesten gemauerten Bauten ihrer Gemeinde. Die Mühle in Reiden war früher die bedeutendste Landmühle im Staat Luzern; das Mühlenensemble in Emmen ist der vollständigst erhaltene Mühlenbetrieb aus der Zeit vor dem Zweiten Weltkrieg im Kanton.',
+      src: 'Verdichtet aus den Informationen der Denkmalpflege Kanton Luzern zu den einzelnen Mühlen.' }
   ];
   const tbar = document.getElementById('themeBar');
   let tOrder = [], tPos = -1;
@@ -772,7 +778,7 @@
       ps.forEach(p => gem[p.gem] = (gem[p.gem] || 0) + 1);
       const top = Object.entries(gem).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([g, n]) => `${g} (${n})`).join(', ');
       const th = ps.slice(0, 3).map(p => `<span style="--c:${colOf(p)}"><img alt="" loading="lazy" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="this.remove()"></span>`).join('');
-      return `<button type="button" class="theme" data-t="${t.id}"><div class="th-ph">${th}</div><div class="th-tx"><h3>${esc(t.title)}</h3><p>${ps.length} Objekte im Bauinventar, am meisten in ${esc(top)}.</p><small>${esc(t.src)}</small></div></button>`;
+      return `<button type="button" class="theme" data-t="${t.id}"><div class="th-ph">${th}</div><div class="th-tx"><h3>${esc(t.title)}</h3><p class="th-lead">${esc(t.lead)}</p><p class="th-n">${ps.length} Objekte, am meisten in ${esc(top)}</p><small>${esc(t.src)}</small></div></button>`;
     }).join('');
   }
   function startTheme(id) {
