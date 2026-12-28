@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=near1">
+<link rel="stylesheet" href="style.css?v=help1">
 </head>
 <body>
 <div id="app">
@@ -101,6 +101,28 @@
 
   <!-- Filter -->
   <div class="scrim" id="scrim"></div>
+  <button class="help-btn" id="helpBtn" type="button" aria-label="Hilfe, Quellen und Impressum">?</button>
+  <div class="map-credit">© swisstopo</div>
+  <div class="fsheet hsheet" id="hsheet" aria-hidden="true">
+    <div class="grip"></div>
+    <h3>Über diese App</h3>
+    <p class="proto">Prototyp. Ein privates Projekt, keine App der Denkmalpflege des Kantons Luzern.</p>
+    <p>«Was steht denn da?» zeigt Häuser, Höfe, Brücken und Ensembles aus dem Bauinventar des Kantons Luzern, mit Fotos und Informationen der Fachleute.</p>
+    <div class="flabel">Woher die Inhalte stammen</div>
+    <ul class="hsrc">
+      <li><b>Objekte, Einstufung, Ensembles:</b> Bauinventar und Kantonales Denkmalverzeichnis, Kanton Luzern (offene Geodaten)</li>
+      <li><b>Texte, Fotos, Pläne, Baujahre:</b> Denkmalpflege Kanton Luzern, aus der öffentlichen Webkarte «Kulturdenkmäler». Alle Rechte bei der Denkmalpflege bzw. den Fotografinnen und Fotografen.</li>
+      <li><b>Ergänzende Baujahre:</b> Eidgenössisches Gebäude- und Wohnungsregister (GWR)</li>
+      <li><b>Karten und Ortssuche:</b> swisstopo, inkl. historische Karten (Zeitreise)</li>
+      <li><b>Weiterführende Links:</b> Kulturgüterschutz-Inventar des Bundes (KGS), Wikipedia, Historisches Lexikon der Schweiz (HLS), Wikidata</li>
+    </ul>
+    <p class="small">Die App übernimmt die Texte wörtlich und nennt bei jedem Objekt die Quelle. Sie erstellt keine eigenen Texte zu den Objekten. Massgebend sind die Angaben des Kantons.</p>
+    <div class="flabel">Datenschutz</div>
+    <p class="small">Dein Standort wird nur auf deinem Gerät verwendet und nicht gespeichert oder weitergegeben. Keine Werbung, keine Analyse-Tools, keine Cookies. Beim Laden von Karten, Fotos und Texten erhalten die Server von swisstopo, Kanton Luzern und Wikimedia technisch bedingt deine IP-Adresse.</p>
+    <div class="flabel">Impressum</div>
+    <p class="small"><b>Ueli Bischof Kommunikation</b><br>Konzept, Entwicklung und Realisierung<br><a href="https://uelibischof.ch" target="_blank" rel="noopener">uelibischof.ch</a> · 2027</p>
+    <button class="fdone" id="hdone" type="button">Schliessen</button>
+  </div>
   <div class="fsheet" id="fsheet" aria-hidden="true">
     <div class="grip"></div>
     <h3>Filter</h3>
@@ -149,6 +171,6 @@
   <div class="lb-cap" id="lbCap"></div>
 </div>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=near1"></script>
+<script src="app.js?v=help1"></script>
 </body>
 </html>

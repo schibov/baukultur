@@ -97,7 +97,7 @@
     map = stubMap([8.3093, 47.0502], 15.5);
     document.getElementById('map').innerHTML = '<div class="nomap">Die Karte kann auf diesem Gerät nicht angezeigt werden. Suche und Gebäude-Infos funktionieren trotzdem.</div>';
   }
-  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© swisstopo · Daten: Kanton Luzern, Bauinventar/Denkmalverzeichnis und kGWR (Open-By)' }), 'bottom-left');
+  // Quellen stehen im «?»-Menü; auf der Karte bleibt nur der kurze Vermerk «© swisstopo» neben dem «?»
 
   // Pins wie im Mockup: Tropfen mit Kategorie-Icon, auf Canvas gezeichnet (keine Schriftdateien nötig)
   const iconImg = {};
@@ -644,7 +644,10 @@
   };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && topbar.classList.contains('open') && !document.getElementById('lightbox').classList.contains('open')) setSearch(false); });
   document.getElementById('fdone').onclick = () => openFilter(false);
-  document.getElementById('scrim').onclick = () => openFilter(false);
+  const openHelp = on => { app.classList.toggle('help-open', on); document.getElementById('hsheet').setAttribute('aria-hidden', String(!on)); if (on) document.getElementById('hsheet').scrollTop = 0; };
+  document.getElementById('helpBtn').onclick = () => openHelp(true);
+  document.getElementById('hdone').onclick = () => openHelp(false);
+  document.getElementById('scrim').onclick = () => { openFilter(false); openHelp(false); };
   document.getElementById('fsheet').addEventListener('click', e => {
     const b = e.target.closest('.seg button'); if (!b) return;
     const seg = b.parentElement, k = seg.dataset.k, v = b.dataset.v;
