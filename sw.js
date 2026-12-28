@@ -1,5 +1,5 @@
 // Speichert App, Daten und angesehene Fotos im Gerät, damit sie beim nächsten Mal sofort da sind.
-const V = 'wsd-v1', APP = V + '-app', IMG = V + '-img', IMG_MAX = 400;
+const V = 'wsd-v2', APP = V + '-app', IMG = V + '-img', IMG_MAX = 400;
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !k.startsWith(V)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 async function trim() { const c = await caches.open(IMG), ks = await c.keys(); for (let i = 0; i < ks.length - IMG_MAX; i++) await c.delete(ks[i]); }
@@ -18,6 +18,7 @@ self.addEventListener('fetch', e => {
   }
   if (u.origin !== location.origin) return;
   // Eigene Dateien: Netz zuerst (immer aktuell), sonst aus dem Gerät (offline)
-  e.respondWith(fetch(r).then(res => { if (res.ok) { const cl = res.clone(); caches.open(APP).then(c => c.put(r, cl)); } return res; })
+  // Seite und Programm immer frisch vom Server (kein veralteter Browser-Cache), offline aus dem Gerät
+  e.respondWith(fetch(r, { cache: r.mode === 'navigate' || /\.(js|css|html)$/.test(u.pathname) ? 'no-cache' : 'default' }).then(res => { if (res.ok) { const cl = res.clone(); caches.open(APP).then(c => c.put(r, cl)); } return res; })
     .catch(() => caches.match(r, { ignoreSearch: u.pathname.endsWith('/') || u.pathname.endsWith('.html') })));
 });

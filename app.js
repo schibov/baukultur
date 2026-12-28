@@ -873,7 +873,7 @@
   document.getElementById('thBack').onclick = () => popOr('theme', () => endTheme(true));
   document.getElementById('thPrev').onclick = () => goTheme(tPos - 1);
   document.getElementById('thNext').onclick = () => goTheme(tPos + 1);
-  document.getElementById('tabMap').onclick = () => { if (theme) endTheme(false); app.classList.remove('tab-tours'); tabs('tabMap'); };
+  document.getElementById('tabMap').onclick = () => { if (theme) endTheme(false); else if (app.classList.contains('theme-on')) app.classList.remove('theme-on'); app.classList.remove('tab-tours'); tabs('tabMap'); list(); };
   document.getElementById('tabTours').onclick = () => { if (theme) { endTheme(true); return; } renderThemes(); app.classList.add('tab-tours'); tabs('tabTours'); };
   const tabs = id => document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === id));
 
