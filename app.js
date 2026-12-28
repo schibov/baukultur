@@ -13,10 +13,10 @@
     : /Gewerbe|Industrie/.test(k) ? 'gewerbe' : /Öffentlich|Dienstleistung|Wehr|Verkehr/.test(k) ? 'oeffentlich' : 'andere';
   const BEW = { 3: 'schützenswert', 2: 'erhaltenswert', 1: 'dokumentiert', 0: 'nicht bewertet' };
   const BEW_COL = { 3: '#0B1E5B', 2: '#2F6BEB', 1: '#A3A29C', 0: '#A3A29C' };
-  const BAND_COL = ['#0B1E5B', '#1D3FAF', '#2F6BEB', '#74A2F6', '#BCD2FB'];
+  const BAND_COL = ['#0B1E5B', '#1D3FAF', '#2F6BEB', '#5C90F2', '#A6C1F7']; // helle Töne kräftiger (28.12.)
   const UNK = '#C9C7BF';
   const BAND_TXT = ['vor 1500', '1500–1799', '1800–1914', '1915–1945', 'ab 1946'];
-  const LIGHT = new Set(['#74A2F6', '#BCD2FB', UNK, '#A3A29C']);
+  const LIGHT = new Set(['#5C90F2', '#A6C1F7', UNK, '#A3A29C']);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const titleOf = p => p.name || p.gbez || p.adr || p.typ || 'Objekt ohne Namen';
   const yearTxt = p => p.bj ? String(p.bj) : (p.bp ? p.bp.replace('Vor', 'vor').replace('-', '–') : '');
@@ -125,7 +125,7 @@
     const txt = n > 999 ? Math.round(n / 100) / 10 + 'k' : String(n);
     const d = n < 20 ? 30 : n < 100 ? 36 : 42, c = document.createElement('canvas'); c.width = c.height = d * PR;
     const g = c.getContext('2d'); g.scale(PR, PR);
-    g.beginPath(); g.arc(d / 2, d / 2, d / 2 - 1.5, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill();
+    g.beginPath(); g.arc(d / 2, d / 2, d / 2 - 1.5, 0, Math.PI * 2); g.fillStyle = '#26324D'; g.fill(); // Sammelblasen: dunkles Schieferblau statt Schwarz
     g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
     g.fillStyle = '#fff'; g.font = '700 13px Inter, -apple-system, Helvetica, Arial, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, d / 2, d / 2 + 0.5);
@@ -177,7 +177,7 @@
       if (pm.has(id)) { const el = pm.get(id).getElement(); el.style.setProperty('--c', c); el.classList.toggle('u', !!p.u); return; }
       const el = document.createElement('button'); el.type = 'button'; el.className = 'ppin' + (p.u ? ' u' : ''); el.style.setProperty('--c', c);
       el.setAttribute('aria-label', titleOf(p));
-      el.innerHTML = `<span>${ICON[p.kind]}<img alt="" loading="lazy" decoding="async" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(id.toUpperCase())}" onerror="this.remove()"></span>`;
+      el.innerHTML = `<span>${ICON[p.kind]}<img alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(id.toUpperCase())}" onerror="this.remove()"></span>`;
       el.addEventListener('click', ev => { ev.stopPropagation(); open(id); });
       try { pm.set(id, new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([p.lon, p.lat]).addTo(map)); } catch (e) {}
     });
@@ -237,14 +237,17 @@
   }
 
   // ---------- Legende
+  let legOpen = false;
+  document.getElementById('legend').addEventListener('click', e => { if (e.target.closest('#lgToggle')) { legOpen = !legOpen; legend(); } });
   function legend() {
     const lp = c => `<span class="lp" style="background:${c}"></span>`;
     const rows = mode === 'bew'
       ? [[BEW_COL[3], 'schützenswert'], [BEW_COL[2], 'erhaltenswert'], [BEW_COL[1], 'übrige']]
       : BAND_COL.map((c, i) => [c, BAND_TXT[i]]).concat([[UNK, 'unbekannt']]);
-    document.getElementById('legend').innerHTML = `<div class="lt">${mode === 'bew' ? 'Bewertung' : 'Baujahr'}</div>`
-      + rows.map(([c, t]) => `<div class="lr">${lp(c)}${t}</div>`).join('')
-      + (year !== null ? '<div class="lr" style="font-weight:600;margin-top:4px;max-width:120px">blass = Baujahr unsicher</div>' : '');
+    // Legende eingeklappt: Titel + Farbband; Antippen klappt die Liste auf
+    document.getElementById('legend').innerHTML = `<button type="button" class="lt" id="lgToggle" aria-expanded="${legOpen}">${mode === 'bew' ? 'Bewertung' : 'Baujahr'}<span class="lg-band">${rows.map(([c]) => `<i style="background:${c}"></i>`).join('')}</span><span class="lg-chev">${legOpen ? '▴' : '▾'}</span></button>`
+      + (legOpen ? rows.map(([c, t]) => `<div class="lr">${lp(c)}${t}</div>`).join('') : '')
+      + (legOpen && year !== null ? '<div class="lr" style="font-weight:600;margin-top:4px;max-width:120px">blass = Baujahr unsicher</div>' : '');
   }
 
   // ---------- Zeitrad: fortlaufend in Jahrzehnten, filtert die Gebäude
@@ -256,10 +259,11 @@
     i = Math.max(0, Math.min(YEARS.length - 1, i)); if (i === wIdx) return;
     wIdx = i; const y = YEARS[i]; year = y === 'heute' ? null : y;
     ws.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i));
-    legend(); setHist();
+    legend(); setHist(); document.getElementById('yrReset').hidden = !year;
     clearTimeout(fT); fT = setTimeout(applyFilter, 90);
   };
   ws.querySelector('button').classList.add('on');
+  document.getElementById('yrReset').onclick = () => ws.scrollTo({ top: 0, behavior: 'smooth' });
   ws.addEventListener('scroll', () => {
     if (wRaf) return;
     wRaf = requestAnimationFrame(() => { wRaf = 0; setYearIdx(Math.round(ws.scrollTop / 40)); });
@@ -296,7 +300,7 @@
   const card = (p, dd) => {
     const sub = [p.name || p.gbez ? p.typ : p.typ || p.kat, yearTxt(p)].filter(Boolean).join(' · ');
     const c = colOf(p);
-    return `<button type="button" class="card" data-id="${esc(p.id)}"><div class="th${LIGHT.has(c) ? ' lt' : ''}" style="background:${c}">${ICON[p.kind]}<img loading="lazy" decoding="async" alt="" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="if(!this.dataset.r){this.dataset.r=1;var s=this.src;setTimeout(()=>{this.src=s+'&r=1'},900)}else this.remove()"></div>
+    return `<button type="button" class="card" data-id="${esc(p.id)}"><div class="th${LIGHT.has(c) ? ' lt' : ''}" style="background:${c}">${ICON[p.kind]}<img loading="lazy" decoding="async" alt="" onload="this.classList.add('ok')" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="if(!this.dataset.r){this.dataset.r=1;var s=this.src;setTimeout(()=>{this.src=s+'&r=1'},900)}else this.remove()"></div>
       <div class="meta">${esc(p.typ || p.kat || '')}</div><h4>${esc(titleOf(p))}</h4><p>${dd ? `<span class="dist"><i class="dir" data-b="${dd.b.toFixed(0)}" title="${DIRS[Math.round(dd.b / 45) % 8]}"></i>${fmtM(dd.d)}</span>` : esc(yearTxt(p) || p.gem)}</p></button>`;
   };
   const shown = p => passes(p) && existed(p);
@@ -471,7 +475,7 @@
   let openId = null;
   function loadDP(p) {
     const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc');
-    w.className = 'wait'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
+    w.className = 'wait sk'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
     fetchDP(p).then(dp => {
       if (openId !== p.id) return;
       chips(p, dp);
@@ -634,7 +638,7 @@
     document.getElementById('dShare').hidden = false; shareTarget = { title: g.name, hash: '#g=' + gid };
     try { history.replaceState(history.state, '', '#g=' + gid); } catch (e) {}
     const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc');
-    w.className = 'wait'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
+    w.className = 'wait sk'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
     document.querySelector('.clabel').textContent = 'Was macht dieses Ensemble besonders?';
     const done = d => { if (openId !== 'G:' + gid) return;
       if (d && d.WUERDIGUNG) { w.className = ''; w.textContent = d.WUERDIGUNG.trim(); ws.textContent = 'Denkmalpflege Kanton Luzern'; }
@@ -828,11 +832,11 @@
       const ps = ALL.map(f => f.properties).filter(t.match), gem = {};
       ps.forEach(p => gem[p.gem] = (gem[p.gem] || 0) + 1);
       const top = Object.entries(gem).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([g, n]) => `${g} (${n})`).join(', ');
-      const th = ps.slice(0, 3).map(p => `<span style="--c:${colOf(p)}"><img alt="" loading="lazy" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="this.remove()"></span>`).join('');
+      const th = ps.slice(0, 3).map(p => `<span style="--c:${colOf(p)}"><img alt="" loading="lazy" onload="this.classList.add('ok')" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="this.remove()"></span>`).join('');
       return `<button type="button" class="theme" data-t="${t.id}"><div class="th-ph">${th}</div><div class="th-tx"><h3>${esc(t.title)}</h3><p class="th-lead">${esc(t.lead)}</p><p class="th-n">${ps.length} Objekte, am meisten in ${esc(top)}</p><small>${esc(t.src)}</small></div></button>`;
     }).join('');
   }
-  const tCard = (p, i) => `<button type="button" class="tcard" data-i="${i}"><span class="tc-ph" style="--c:${colOf(p)}"><img alt="" loading="lazy" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="this.remove()"></span><span class="tc-tx"><small>${i + 1} von ${tOrder.length}</small><b>${esc(titleOf(p))}</b><span>${esc([p.gem, yearTxt(p)].filter(Boolean).join(' · '))}</span></span></button>`;
+  const tCard = (p, i) => `<button type="button" class="tcard" data-i="${i}"><span class="tc-ph" style="--c:${colOf(p)}"><img alt="" loading="lazy" onload="this.classList.add('ok')" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="this.remove()"></span><span class="tc-tx"><small>${i + 1} von ${tOrder.length}</small><b>${esc(titleOf(p))}</b><span>${esc([p.gem, yearTxt(p)].filter(Boolean).join(' · '))}</span></span></button>`;
   // Ebene 1: Übersicht – Karte nur mit dem Thema, unten Kartenreihe zum Wischen
   function startTheme(id) {
     theme = THEMES.find(t => t.id === id); if (!theme) return;

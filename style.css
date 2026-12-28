@@ -1,6 +1,6 @@
 :root{
-  --b0:#0B1E5B; --b1:#1D3FAF; --b2:#2F6BEB; --b3:#74A2F6; --b4:#BCD2FB; --unk:#C9C7BF;
-  --orange:#FF6B1A; --orange-t:#D4520A; --ink:#111; --stone:#F0EFEA; --muted:#6B6B66; --line:#E2E0D8; --paper:#fff;
+  --b0:#0B1E5B; --b1:#1D3FAF; --b2:#2F6BEB; --b3:#5C90F2; --b4:#A6C1F7; --unk:#C9C7BF;
+  --orange:#FF6B1A; --orange-t:#D4520A; --ink:#111; --stone:#F0EFEA; --muted:#5C5B56; --line:#E2E0D8; --paper:#fff;
   --glow:0 0 3px #F0EFEA,0 0 6px #F0EFEA,0 0 9px #F0EFEA;
   --tabh:calc(66px + env(safe-area-inset-bottom));
 }
@@ -337,3 +337,27 @@ button{font:inherit;color:inherit}
 .go.share{background:#fff;color:var(--ink);border:1.5px solid var(--line);margin-right:8px;cursor:pointer;font-family:inherit}
 .go.share::after{content:none}
 .go.share[hidden]{display:none}
+
+/* 7 Legende einklappbar */
+.legend{pointer-events:auto}
+.legend .lt{display:flex;align-items:center;gap:7px;border:0;background:rgba(255,255,255,.88);border-radius:999px;padding:6px 10px;min-height:32px;cursor:pointer;color:var(--ink);font:700 10px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 2px 8px -3px rgba(0,0,0,.25);text-shadow:none;margin-bottom:4px}
+.lg-band{display:flex;border-radius:3px;overflow:hidden}
+.lg-band i{width:9px;height:9px;display:block}
+.lg-chev{font-size:10px;color:var(--muted);letter-spacing:0}
+/* 6 Zeitreise: zurück zu heute */
+.time-cap{font-size:10px}
+.yr-reset{border:0;background:#FF6B1A;color:#fff;border-radius:999px;font:700 12.5px Inter,sans-serif;height:32px;padding:0 10px;cursor:pointer;box-shadow:0 4px 12px -4px rgba(0,0,0,.35)}
+.yr-reset[hidden]{display:none}
+/* 9 Tippflächen ≥ 44 px */
+.help-btn{width:44px;height:44px;font-size:19px;line-height:44px;left:10px}
+.map-credit{left:60px}
+.close,.hero-full{width:44px;height:44px}
+.hero-full{margin-right:52px}
+.wp-toggle{padding:6px 0;min-height:36px}
+/* 10 Ladezustände: sanft schimmernde Platzhalter */
+@keyframes shimmer{0%{background-position:-200px 0}100%{background-position:200px 0}}
+.card .th img,.tc-ph img,.th-ph img,.ppin img{opacity:0;transition:opacity .25s}
+.card .th img.ok,.tc-ph img.ok,.th-ph img.ok,.ppin img.ok{opacity:1}
+.card .th:has(img:not(.ok))::after,.tc-ph:has(img:not(.ok))::after,.th-ph span:has(img:not(.ok))::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,0) 0,rgba(255,255,255,.35) 50%,rgba(255,255,255,0) 100%) no-repeat;background-size:200px 100%;animation:shimmer 1.2s linear infinite}
+.card .th,.th-ph span{position:relative}
+#dWuerd.sk{color:transparent;background:linear-gradient(90deg,#2a2a2a 0,#3a3a3a 50%,#2a2a2a 100%);background-size:400px 100%;animation:shimmer 1.2s linear infinite;border-radius:6px;min-height:60px}
