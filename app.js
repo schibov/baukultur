@@ -546,9 +546,9 @@
           rows.push({ wp: wp && { value: wp }, hls: hls && { value: hls } });
           const who = [...claimIds(ent, 'P88').map(v => [v.id, 'Bauherr']), ...claimIds(ent, 'P84').map(v => [v.id, 'Architekt'])].slice(0, 6);
           if (!who.length) return rows;
-          return wdGet('action=wbgetentities&props=claims|labels&languages=de&ids=' + who.map(w => w[0]).join('|')).then(d2 => {
-            who.forEach(([id, role]) => { const w = (d2.entities || {})[id] || {}, h = claimIds(w, 'P902')[0];
-              if (h) rows.push({ who: { value: id }, whoHls: { value: h }, whoLabel: { value: ((w.labels || {}).de || {}).value || '' }, role }); });
+          return wdGet('action=wbgetentities&props=claims|labels|sitelinks&sitefilter=dewiki&languages=de&ids=' + who.map(w => w[0]).join('|')).then(d2 => {
+            who.forEach(([id, role]) => { const w = (d2.entities || {})[id] || {}, h = claimIds(w, 'P902')[0], sl = w.sitelinks && w.sitelinks.dewiki;
+              if (h || sl) rows.push({ who: { value: id }, whoHls: h && { value: h }, whoWp: sl && 'https://de.wikipedia.org/wiki/' + encodeURIComponent(sl.title.replace(/ /g, '_')), whoLabel: { value: ((w.labels || {}).de || {}).value || '' }, role }); });
             return rows; });
         }); });
   }
@@ -560,25 +560,41 @@
       if (openId !== p.id || !k) return;
       const nr = String(k.kgs_nr || '').replace(/\D/g, ''), links = [];
       const wpKgs = (k.weblinks_list || '').split(',').map(s => s.trim()).find(s => /wikipedia\.org/.test(s));
-      links.push(`<a href="https://map.geo.admin.ch/?layers=ch.babs.kulturgueter&ch.babs.kulturgueter=${esc(nr)}" target="_blank" rel="noopener">Kulturgüterschutz-Inventar des Bundes</a> <span class="lsrc">KGS-Nr. ${esc(nr)}, Kategorie ${esc((k.kgs_kategorie || '').split('.')[0])}</span>`);
-      if (wpKgs) links.push(`<a href="${esc(wpKgs.replace(/^http:/, 'https:'))}" target="_blank" rel="noopener">Wikipedia</a> <span class="lsrc">Link aus dem KGS-Inventar</span>`);
-      const render = extra => { if (openId !== p.id) return; box.innerHTML = '<div class="slabel">Mehr erfahren</div>' + links.concat(extra || []).map(l => `<div class="more">${l}</div>`).join(''); box.hidden = false; };
-      render();
+      // «Mehr erfahren»: jede Zeile sagt, was es ist und woher es kommt. Texte nur von Wikipedia (Einleitung, aufklappbar); KGS und HLS nur als Link.
+      const kgsLine = `<a href="https://map.geo.admin.ch/?layers=ch.babs.kulturgueter&ch.babs.kulturgueter=${esc(nr)}" target="_blank" rel="noopener">Kulturgüterschutz-Inventar des Bundes</a><span class="src">Eintrag KGS-Nr. ${esc(nr)} · Link</span>`;
+      const wpLine = url => `<button type="button" class="wp-toggle" data-url="${esc(url)}">Wikipedia <span class="chev">›</span></button><span class="src">Artikel zum Gebäude · Einleitung zum Aufklappen</span><div class="wp-text" hidden></div>`;
+      const render = (wp, extra) => { if (openId !== p.id) return;
+        box.innerHTML = '<div class="slabel">Mehr erfahren</div>' + [wp ? wpLine(wp) : null, ...(extra || []), kgsLine].filter(Boolean).map(l => `<div class="more">${l}</div>`).join(''); box.hidden = false; };
+      render(wpKgs ? wpKgs.replace(/^http:/, 'https:') : null);
       if (!nr) return;
       fetchWDbyKGS(nr).then(rows => {
-        const extra = [], seen = new Set();
+        const extra = [], seen = new Set(); let wp = wpKgs ? wpKgs.replace(/^http:/, 'https:') : null;
         rows.forEach(b => {
-          if (!wpKgs && b.wp && !seen.has('wp')) { seen.add('wp'); extra.push(`<a href="${esc(b.wp.value)}" target="_blank" rel="noopener">Wikipedia</a> <span class="lsrc">über KGS-Nr. in Wikidata</span>`); }
-          if (b.hls && !seen.has('hls')) { seen.add('hls'); extra.push(`<a href="https://hls-dhs-dss.ch/de/articles/${esc(b.hls.value)}/" target="_blank" rel="noopener">Historisches Lexikon der Schweiz</a>`); }
-          if (b.whoHls && !seen.has(b.who.value)) { seen.add(b.who.value);
-            const role = b.role || 'Architekt';
-            extra.push(`${role}: <a href="https://hls-dhs-dss.ch/de/articles/${esc(b.whoHls.value)}/" target="_blank" rel="noopener">${esc(b.whoLabel ? b.whoLabel.value : '')}</a> <span class="lsrc">HLS</span>`); }
+          if (!wp && b.wp) wp = b.wp.value;
+          if (b.hls && !seen.has('hls')) { seen.add('hls'); extra.push(`<a href="https://hls-dhs-dss.ch/de/articles/${esc(b.hls.value)}/" target="_blank" rel="noopener">Historisches Lexikon der Schweiz</a><span class="src">Artikel zum Gebäude · Link</span>`); }
+          if (b.who && !seen.has(b.who.value)) { seen.add(b.who.value);
+            const ls = [b.whoHls && `<a href="https://hls-dhs-dss.ch/de/articles/${esc(b.whoHls.value)}/" target="_blank" rel="noopener">HLS</a>`, b.whoWp && `<a href="${esc(b.whoWp)}" target="_blank" rel="noopener">Wikipedia</a>`].filter(Boolean).join(' · ');
+            extra.push(`<span class="who">${esc(b.role)}: <b>${esc(b.whoLabel ? b.whoLabel.value : '')}</b></span><span class="src">Person · ${ls}</span>`); }
         });
-        extra.sort((x, y) => (y.startsWith('Bauherr') ? 1 : 0) - (x.startsWith('Bauherr') ? 1 : 0));
-        if (extra.length) render(extra);
+        extra.sort((x, y) => (y.includes('>Bauherr') || y.startsWith('<span class="who">Bauherr') ? 1 : 0) - (x.startsWith('<span class="who">Bauherr') ? 1 : 0));
+        if (wp || extra.length) render(wp, extra);
       }).catch(() => {});
     }).catch(() => {});
   }
+  // Wikipedia-Einleitung aufklappen (Kurzfassung von Wikipedia, CC BY-SA)
+  const wpCache = {};
+  document.getElementById('dMore').addEventListener('click', e => {
+    const t = e.target.closest('.wp-toggle'); if (!t) return;
+    const box = t.parentElement.querySelector('.wp-text'), open = box.hidden; box.hidden = !open; t.classList.toggle('open', open);
+    if (!open || box.dataset.done) return;
+    const url = t.dataset.url, title = decodeURIComponent(url.split('/wiki/')[1] || '');
+    box.innerHTML = '<p class="wait">Wird geladen …</p>';
+    (wpCache[title] ? Promise.resolve(wpCache[title]) : fetch('https://de.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title)).then(r => r.json()))
+      .then(d => { wpCache[title] = d; box.dataset.done = 1;
+        box.innerHTML = d && d.extract ? `<p>${esc(d.extract)}</p><div class="wp-foot"><a href="${esc(url)}" target="_blank" rel="noopener">Ganzen Artikel lesen →</a><br>Aus Wikipedia, Artikel «${esc(d.title || title.replace(/_/g, ' '))}», Lizenz <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a></div>`
+          : `<p class="wait">Keine Kurzfassung verfügbar. <a href="${esc(url)}" target="_blank" rel="noopener">Artikel öffnen →</a></p>`; })
+      .catch(() => { box.innerHTML = `<p class="wait">Konnte nicht geladen werden. <a href="${esc(url)}" target="_blank" rel="noopener">Artikel öffnen →</a></p>`; });
+  });
   // Ensemble-Ansicht (Baugruppe): Plan, Würdigung, Gebäude des Ensembles
   const grpCache = {};
   function openGroup(gid) {
@@ -632,7 +648,7 @@
     const bg = document.getElementById('dBagr');
     if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.dataset.gid = p.bagr;
       bg.innerHTML = `<span class="bg-k">Gehört zum Ensemble</span><b>${esc(BAGR[p.bagr])}</b><span class="bg-go">›</span>`; } else { bg.hidden = true; bg.dataset.gid = ''; }
-    document.getElementById('dSrc').innerHTML = `<b>Einstufung im Bauinventar:</b> ${esc(BEW[p.bew])}${p.kdv ? ', eingetragen im Kantonalen Denkmalverzeichnis (rechtlich geschützt)' : ''}.<br>` + '<b>Text, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Weiterführende Links:</b> Kulturgüterschutz-Inventar des Bundes (bei gleicher Adresse), Wikipedia und HLS über die KGS-Nummer (Wikidata).<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
+    document.getElementById('dSrc').innerHTML = `<b>Einstufung im Bauinventar:</b> ${esc(BEW[p.bew])}${p.kdv ? ', eingetragen im Kantonalen Denkmalverzeichnis (rechtlich geschützt)' : ''}.<br>` + '<b>Text, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Mehr erfahren:</b> nur bei Gebäuden, die mit gleicher Adresse im Kulturgüterschutz-Inventar des Bundes (KGS) stehen. Über dessen Nummer findet Wikidata den Wikipedia-Artikel, den HLS-Artikel und beteiligte Personen. Von Wikipedia zeigt die App die Einleitung wörtlich (CC BY-SA); KGS und HLS nur als Link.<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
       + 'Mehr in der <a href="https://map.geo.lu.ch/kulturgueter/denkmaeler" target="_blank" rel="noopener">Karte des Kantons</a>.';
     const dd = g => (g.properties.lon - p.lon) ** 2 + ((g.properties.lat - p.lat) * 1.5) ** 2;
     const near = ALL.filter(g => g !== f && shown(g.properties)).sort((a, z) => dd(a) - dd(z)).slice(0, 8);
