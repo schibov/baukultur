@@ -50,7 +50,8 @@ SELECT ?k (SAMPLE(?wpx) AS ?wp) (GROUP_CONCAT(DISTINCT ?who; separator="; ") AS 
     const nr = String(a.kgs_nr).replace(/\D/g, ''), pt = lv95(a.x, a.y), aw = words(a.beschreibung), gem = g => (g || '').replace(/\s*\(.*\)$/, '');
     const adrs = expandAdr(a.adresse_list);
     const cand = obj.filter(p => p.gem === gem(a.gemeinde) || p.gem === gem(a.ehemaligegemeinde)).map(p => ({ p, d: dist([p.lon, p.lat], pt) })).filter(c => c.d <= 400).sort((x, y) => x.d - y.d);
-    const ok = cand.filter(c => c.d <= MAXD && !NEAR_RX.test(c.p.name || '')).map(c => Object.assign(c, { ra: !!(c.p.adr && adrs.includes(normAdr(c.p.adr))), rn: wmatch(words(c.p.name), aw) })).filter(c => c.ra || c.rn);
+    const ok = cand.filter(c => c.d <= MAXD && !NEAR_RX.test(c.p.name || '')).map(c => Object.assign(c, { ra: !!(c.p.adr && adrs.includes(normAdr(c.p.adr))), rn: wmatch(words(c.p.name), aw) })).filter(c => c.ra || c.rn).sort((x, y) => ((y.ra && y.rn) - (x.ra && x.rn)) || (y.rn - x.rn) || (x.d - y.d));
+    if (ok.length > 1 && !ok[0].rn && ok[0].d > 15) ok.splice(0); // nur Adresse, mehrere Kandidaten, keiner nah: unsicher -> kein Treffer
     const w = wd[nr] || {}, wtxt = (w.wp ? 'WP: ' + w.wp : 'WP: –') + (w.people ? ' | Pers: ' + w.people : '');
     const row = `${nr} | ${a.gemeinde} | ${a.beschreibung.slice(0, 70)} [${a.adresse_list}] | ${wtxt}`;
     const f = c => `${c.p.name} [${c.p.adr || '–'}] ${Math.round(c.d)}m ${c.ra ? 'A' : ''}${c.rn ? 'N' : ''}`;
