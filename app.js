@@ -89,8 +89,10 @@
     map = new maplibregl.Map({
       container: 'map',
       style: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.basemap.vt/style.json',
-      center: [8.3093, 47.0502], zoom: 15.5, maxZoom: 19, minZoom: 10, attributionControl: false
+      center: [8.3093, 47.0502], zoom: 15.5, maxZoom: 19, minZoom: 10, attributionControl: false,
+      dragRotate: false, pitchWithRotate: false, touchPitch: false
     });
+    map.touchZoomRotate.disableRotation(); // Norden immer oben (wie Google Maps)
   } catch (e) {
     map = stubMap([8.3093, 47.0502], 15.5);
     document.getElementById('map').innerHTML = '<div class="nomap">Die Karte kann auf diesem Gerät nicht angezeigt werden. Suche und Gebäude-Infos funktionieren trotzdem.</div>';
@@ -248,7 +250,7 @@
     if (map.getLayer('hist')) map.removeLayer('hist');
     if (map.getSource('hist')) map.removeSource('hist');
     if (want && map.getLayer('fill')) {
-      map.addSource('hist', { type: 'raster', tiles: [want], tileSize: 256, attribution: '© swisstopo' });
+      map.addSource('hist', { type: 'raster', tiles: [want], tileSize: (window.devicePixelRatio || 1) > 1.5 ? 128 : 256, maxzoom: 18, attribution: '© swisstopo' }); // Retina: Kacheln eine Stufe feiner, schärfer
       map.addLayer({ id: 'hist', type: 'raster', source: 'hist', paint: { 'raster-fade-duration': 200 } }, 'fill');
     }
   }
@@ -590,19 +592,50 @@
   // ---------- Suche
   const q = document.getElementById('q'), hits = document.getElementById('hits');
   q.addEventListener('search', () => { if (!q.value) hits.hidden = true; });
+  let placeReq = 0; const placeCache = {};
+  function fetchPlaces(s) {
+    if (placeCache[s]) return Promise.resolve(placeCache[s]);
+    const u = 'https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&origins=gg25,gazetteer&limit=20&sr=4326&lang=de&searchText=' + encodeURIComponent(s);
+    return fetch(u).then(r => r.json()).then(d => {
+      const out = [], seen = new Set();
+      (d.results || []).forEach(x => { const a = x.attrs || {}, lab = String(a.label || '');
+        if (!/\(LU\)/.test(lab)) return; // nur Kanton Luzern
+        if (a.origin === 'gazetteer' && a.objectclass !== 'TLM_SIEDLUNGSNAME') return; // nur Orte, Dörfer, Weiler
+        const name = lab.replace(/<i>.*?<\/i>/g, '').replace(/<[^>]+>/g, '').replace(/\(LU\).*$/, '').trim();
+        const gem = a.origin === 'gg25' ? '' : (lab.split(' - ')[1] || '').trim();
+        const key = name.toLowerCase(); if (seen.has(key)) return; seen.add(key);
+        const bb = /BOX\(([\d.]+) ([\d.]+),([\d.]+) ([\d.]+)\)/.exec(a.geom_st_box2d || '');
+        out.push({ name, kind: a.origin === 'gg25' ? 'Gemeinde' : 'Ort', gem: gem && gem !== name ? gem : '', lon: a.lon, lat: a.lat, box: bb && a.origin === 'gg25' ? [[+bb[1], +bb[2]], [+bb[3], +bb[4]]] : null }); });
+      return (placeCache[s] = out.slice(0, 5));
+    }).catch(() => []);
+  }
+  let PL = [];
   q.addEventListener('input', () => {
     const s = q.value.trim().toLowerCase();
     if (s.length < 2) { hits.hidden = true; return; }
+    const my = ++placeReq;
+    fetchPlaces(s).then(pl => { if (my !== placeReq || hits.hidden) return; PL = pl; render(s); });
+    PL = (placeCache[s] || []); render(s);
+  });
+  function render(s) {
     const rank = f => { const n = (f.properties.name || '').toLowerCase(); return n === s ? 0 : n.startsWith(s) ? 1 : new RegExp('\\b' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(n) ? 2 : n.includes(s) ? 3 : 4; };
     const r = ALL.filter(f => [f.properties.name, f.properties.typ, f.properties.adr, f.properties.gbez].join(' ').toLowerCase().includes(s))
       .sort((x, y) => rank(x) - rank(y) || (y.properties.bew - x.properties.bew)).slice(0, 12);
     const rg = GRP.filter(f => f.properties.name.toLowerCase().includes(s)).sort((x, y) => rank(x) - rank(y)).slice(0, 4);
-    hits.innerHTML = (r.length || rg.length) ? rg.map(f => `<button type="button" data-gid="${esc(f.properties.id)}">${esc(f.properties.name)}<small>Ensemble · ${esc(f.properties.gem)}</small></button>`).join('') + r.map(f => `<button type="button" data-id="${esc(f.properties.id)}">${esc(titleOf(f.properties))}<small>${esc([f.properties.typ, f.properties.name ? f.properties.adr : '', f.properties.gem].filter(Boolean).join(' · '))}</small></button>`).join('')
-      : '<div class="empty" style="padding:12px 14px">Nichts gefunden.</div>';
+    const rn = n => { n = n.toLowerCase(); return n === s ? 0 : n.startsWith(s) ? 1 : new RegExp('\\b' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(n) ? 2 : n.includes(s) ? 3 : 4; };
+    // gemischt nach Treffergenauigkeit: Objekte/Ensembles fett, Orte normal
+    const items = [
+      ...rg.map((f, i) => ({ r: rn(f.properties.name), o: i, h: `<button type="button" class="h-obj" data-gid="${esc(f.properties.id)}"><b>${esc(f.properties.name)}</b><small>Ensemble · ${esc(f.properties.gem)}</small></button>` })),
+      ...r.map((f, i) => ({ r: rn(titleOf(f.properties)), o: 10 + i, h: `<button type="button" class="h-obj" data-id="${esc(f.properties.id)}"><b>${esc(titleOf(f.properties))}</b><small>${esc([f.properties.typ, f.properties.name ? f.properties.adr : '', f.properties.gem].filter(Boolean).join(' · '))}</small></button>` })),
+      ...PL.map((p, i) => ({ r: rn(p.name), o: 5 + i, h: `<button type="button" class="h-place" data-pl="${i}"><span class="pl-ic" aria-hidden="true"></span>${esc(p.name)}<small>${esc([p.kind, p.gem].filter(Boolean).join(' · '))}</small></button>` }))
+    ].sort((x, y) => x.r - y.r || x.o - y.o);
+    hits.innerHTML = items.length ? items.slice(0, 16).map(x => x.h).join('') : '<div class="empty" style="padding:12px 14px">Nichts gefunden.</div>';
     hits.hidden = false;
-  });
+  }
   hits.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.pl !== undefined) { const p = PL[+b.dataset.pl]; hits.hidden = true; q.value = ''; q.blur(); setSearch(false);
+      if (p.box) map.fitBounds(p.box, { padding: 40, duration: 1400, maxZoom: 15.5 }); else map.flyTo({ center: [p.lon, p.lat], zoom: 15.5, duration: 1400 }); return; }
     if (b.dataset.gid) { const g = grpById[b.dataset.gid].properties; hits.hidden = true; q.value = ''; q.blur(); setSearch(false);
       map.flyTo({ center: [g.lon, g.lat], zoom: 16, duration: 1400 }); map.once('moveend', () => openGroup(g.id)); return; }
     const p = byId[b.dataset.id].properties;
