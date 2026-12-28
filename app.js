@@ -61,7 +61,7 @@
   const TILES = [['pano', 'span 3'], ['kapelle'], ['palast', 'span 2'], ['css', 'span 2'], ['weggis'], ['suva'], ['geissenstein', 'span 2']];
   document.getElementById('mosaic').innerHTML = TILES.map(([n, s], i) =>
     `<div class="tile" style="--i:${i};${s ? 'grid-column:' + s : ''}"><i style="background-image:url(img/${n}.jpg)"></i></div>`).join('');
-  document.getElementById('startBtn').onclick = () => { app.classList.add('started'); map.resize();
+  document.getElementById('startBtn').onclick = () => { app.classList.add('started'); map.resize(); autoStart();
     try { if (!localStorage.getItem('seenSearch')) { localStorage.setItem('seenSearch', '1'); setTimeout(() => setSearch(true, false), 700); } } catch (e) {} };
 
   // ---------- Karte
@@ -89,7 +89,7 @@
     map = new maplibregl.Map({
       container: 'map',
       style: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.basemap.vt/style.json',
-      center: [8.3093, 47.0502], zoom: 15.5, maxZoom: 19, minZoom: 10, attributionControl: false,
+      center: [8.3093, 47.0502], zoom: 14.2, maxZoom: 19, minZoom: 10, attributionControl: false,
       dragRotate: false, pitchWithRotate: false, touchPitch: false
     });
     map.touchZoomRotate.disableRotation(); // Norden immer oben (wie Google Maps)
@@ -151,6 +151,29 @@
       dataReady = true; tryStart();
     });
 
+  // Ab Strassenzoom: runde Fotopins (Foto der Denkmalpflege, Rand = Baujahr-Farbe)
+  const PHOTO_Z = 17, PHOTO_MAX = 60, pm = new Map(); let photoOn = false;
+  function photoPins() {
+    if (!window.maplibregl || !maplibregl.Marker) return;
+    const on = map.getZoom() >= PHOTO_Z; photoOn = on;
+    const want = new Set();
+    if (on) {
+      const b = map.getBounds();
+      ALL.filter(f => shown(f.properties) && b.contains([f.properties.lon, f.properties.lat]))
+        .sort((x, y) => (x.properties.sk || 0) - (y.properties.sk || 0)).slice(0, PHOTO_MAX)
+        .forEach(f => want.add(f.properties.id));
+    }
+    pm.forEach((m, id) => { if (!want.has(id)) { m.remove(); pm.delete(id); } });
+    want.forEach(id => {
+      const p = byId[id].properties, c = colOf(p);
+      if (pm.has(id)) { const el = pm.get(id).getElement(); el.style.setProperty('--c', c); el.classList.toggle('u', !!p.u); return; }
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'ppin' + (p.u ? ' u' : ''); el.style.setProperty('--c', c);
+      el.setAttribute('aria-label', titleOf(p));
+      el.innerHTML = `<span>${ICON[p.kind]}<img alt="" loading="lazy" decoding="async" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(id.toUpperCase())}" onerror="this.remove()"></span>`;
+      el.addEventListener('click', ev => { ev.stopPropagation(); open(id); });
+      try { pm.set(id, new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([p.lon, p.lat]).addTo(map)); } catch (e) {}
+    });
+  }
   function setup() {
     map.addSource('shapes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterMaxZoom: 14, clusterRadius: 46 });
@@ -164,7 +187,7 @@
       paint: { 'line-color': ['get', 'c'], 'line-width': 4, 'line-opacity': ['case', ['==', ['get', 'u'], 1], 0.35, 0.9] } });
     map.addLayer({ id: 'clusters', type: 'symbol', source: 'pts', filter: ['has', 'point_count'],
       layout: { 'icon-image': ['concat', 'cl-', ['to-string', ['get', 'point_count']]], 'icon-allow-overlap': true } });
-    map.addLayer({ id: 'pins', type: 'symbol', source: 'pts', filter: ['!', ['has', 'point_count']],
+    map.addLayer({ id: 'pins', type: 'symbol', source: 'pts', filter: ['!', ['has', 'point_count']], maxzoom: PHOTO_Z,
       layout: { 'icon-image': ['get', 'ic'], 'icon-anchor': 'bottom', 'icon-allow-overlap': false, 'icon-padding': 0,
         'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 17, 1], 'symbol-sort-key': ['get', 'sk'] },
       paint: { 'icon-opacity': ['case', ['==', ['get', 'u'], 1], 0.45, 1] } });
@@ -183,6 +206,7 @@
       map.getSource('pts').getClusterExpansionZoom(f.properties.cluster_id).then(z => map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.3 }));
     });
     map.on('moveend', list);
+    map.on('moveend', photoPins); map.on('zoom', () => { if (map.getZoom() < PHOTO_Z && photoOn) photoPins(); });
     map.on('dragstart', () => { hits.hidden = true; setResults(false); if (!document.getElementById('q').value) setSearch(false); });
     applyFilter();
     legend();
@@ -201,7 +225,7 @@
     map.getSource('shapes').setData({ type: 'FeatureCollection', features: sel });
     map.getSource('pts').setData({ type: 'FeatureCollection', features: sel.map(f => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [f.properties.lon, f.properties.lat] }, properties: f.properties })) });
     document.getElementById('topbar').classList.toggle('filtered', fBew !== 'alle' || fKdv !== '0');
-    list();
+    list(); photoPins();
   }
 
   // ---------- Legende
@@ -261,25 +285,53 @@
   const setResults = on => app.classList.toggle('sheet-open', on);
   setResults(true);
   document.getElementById('resultsHead').onclick = () => setResults(!app.classList.contains('sheet-open'));
-  const card = p => {
+  const card = (p, dd) => {
     const sub = [p.name || p.gbez ? p.typ : p.typ || p.kat, yearTxt(p)].filter(Boolean).join(' · ');
     const c = colOf(p);
     return `<button type="button" class="card" data-id="${esc(p.id)}"><div class="th${LIGHT.has(c) ? ' lt' : ''}" style="background:${c}">${ICON[p.kind]}<img loading="lazy" decoding="async" alt="" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="if(!this.dataset.r){this.dataset.r=1;var s=this.src;setTimeout(()=>{this.src=s+'&r=1'},900)}else this.remove()"></div>
-      <div class="meta">${esc(p.typ || p.kat || '')}</div><h4>${esc(titleOf(p))}</h4><p>${esc(yearTxt(p) || p.gem)}</p></button>`;
+      <div class="meta">${esc(p.typ || p.kat || '')}</div><h4>${esc(titleOf(p))}</h4><p>${dd ? `<span class="dist"><i class="dir" data-b="${dd.b.toFixed(0)}" title="${DIRS[Math.round(dd.b / 45) % 8]}"></i>${fmtM(dd.d)}</span>` : esc(yearTxt(p) || p.gem)}</p></button>`;
   };
   const shown = p => passes(p) && existed(p);
+  // «In der Nähe»: die nächsten Objekte (zum Standort, sonst zur Kartenmitte), max. 3 km, max. 20 – unabhängig vom Bildausschnitt
+  const NEAR_MAX = 3000, NEAR_N = 20;
+  let me = null, heading = null;
+  const distM = (a1, b1, a2, b2) => { const k = Math.PI / 180, x = (a2 - a1) * k * Math.cos((b1 + b2) / 2 * k), y = (b2 - b1) * k; return Math.sqrt(x * x + y * y) * 6371000; };
+  const bearing = (a1, b1, a2, b2) => { const k = Math.PI / 180, x = (a2 - a1) * Math.cos((b1 + b2) / 2 * k), y = b2 - b1; return (Math.atan2(x, y) / k + 360) % 360; };
+  const fmtM = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
+  const DIRS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
   function list() {
     if (!map.getSource('pts')) return;
-    const b = map.getBounds(), c = map.getCenter();
-    const vis = ALL.filter(f => shown(f.properties) && b.contains([f.properties.lon, f.properties.lat]));
-    count.textContent = vis.length;
-    if (map.getZoom() < 13.5) { row.innerHTML = '<div class="empty">Näher heranzoomen, um Gebäude zu sehen.</div>'; return; }
-    const d = f => (f.properties.lon - c.lng) ** 2 + ((f.properties.lat - c.lat) * 1.5) ** 2;
-    const top = vis.sort((a, z) => d(a) - d(z)).slice(0, 30);
-    row.innerHTML = top.length ? top.map(f => card(f.properties)).join('') : '<div class="empty">Hier keine Objekte. Karte verschieben.</div>';
-    row.scrollLeft = 0;
+    const o = me || (() => { const c = map.getCenter(); return { lon: c.lng, lat: c.lat }; })();
+    document.querySelector('#resultsHead h2').textContent = me ? 'In deiner Nähe' : 'In der Nähe';
+    if (!me && map.getZoom() < 13.5) { count.textContent = '–'; row.innerHTML = '<div class="empty">Näher heranzoomen oder Standort einschalten.</div>'; return; }
+    const near = [];
+    ALL.forEach(f => { const p = f.properties; if (!shown(p)) return; const d = distM(o.lon, o.lat, p.lon, p.lat); if (d <= NEAR_MAX) near.push([d, p]); });
+    near.sort((x, y) => x[0] - y[0]);
+    count.textContent = near.length > 99 ? '99+' : near.length;
+    const top = near.slice(0, NEAR_N);
+    row.innerHTML = top.length ? top.map(([d, p]) => card(p, me ? { d, b: bearing(o.lon, o.lat, p.lon, p.lat) } : null)).join('')
+      : '<div class="empty">Im Umkreis von 3 km keine Objekte.</div>';
+    row.scrollLeft = 0; turnArrows();
+  }
+  function turnArrows() {
+    row.querySelectorAll('.dir').forEach(el => { const b = +el.dataset.b; el.style.transform = `rotate(${(b - (heading ?? 0) + 360) % 360}deg)`; });
+  }
+  // Kompass (iPhone fragt einmal um Erlaubnis); ohne Kompass zeigt der Pfeil die Richtung auf der Karte (Norden oben)
+  function startCompass() {
+    const on = () => window.addEventListener('deviceorientation', e => {
+      const h = e.webkitCompassHeading ?? (e.absolute && e.alpha != null ? 360 - e.alpha : null);
+      if (h == null) return; heading = h; turnArrows(); }, true);
+    try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) DeviceOrientationEvent.requestPermission().then(s => { if (s === 'granted') on(); }).catch(() => {}); else on(); } catch (e) {}
   }
   row.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) open(c.dataset.id); });
+  // Ausgewähltes Objekt auf der Karte markieren
+  function mark(p) { try {
+    const d = { type: 'Feature', geometry: { type: 'Point', coordinates: [p.lon, p.lat] }, properties: {} };
+    if (!map.getSource || !map.getLayer) return;
+    if (!map.getSource('sel')) { map.addSource('sel', { type: 'geojson', data: d });
+      map.addLayer({ id: 'sel', type: 'circle', source: 'sel', paint: { 'circle-radius': 22, 'circle-color': 'rgba(255,107,26,.18)', 'circle-stroke-width': 3, 'circle-stroke-color': '#FF6B1A' } }, map.getLayer('clusters') ? 'clusters' : undefined); }
+    else map.getSource('sel').setData(d);
+  } catch (e) {} }
 
   // ---------- Mein Standort
   const locBtn = document.getElementById('locBtn'), toast = document.getElementById('toast');
@@ -295,24 +347,39 @@
       map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: { 'circle-color': '#FF6B1A', 'circle-radius': 7, 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } });
     } else map.getSource('me').setData(pt);
   }
-  locBtn.onclick = () => {
-    if (!navigator.geolocation) { say('Dieses Gerät gibt keinen Standort an.'); return; }
-    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; locBtn.classList.remove('on'); return; }
-    locBtn.classList.add('busy'); firstFix = true;
+  let auto = false;
+  function locate(isAuto) {
+    if (!navigator.geolocation) { if (isAuto) goHome(); else say('Dieses Gerät gibt keinen Standort an.'); return; }
+    auto = isAuto; locBtn.classList.add('busy'); firstFix = true;
+    if (!isAuto) startCompass();
+    const fallback = isAuto ? setTimeout(() => { if (firstFix) { firstFix = false; goHome(); } }, 7000) : 0;
     watchId = navigator.geolocation.watchPosition(pos => {
       const { longitude: lon, latitude: lat, accuracy } = pos.coords;
       locBtn.classList.remove('busy'); locBtn.classList.add('on');
       showMe(lon, lat, accuracy);
+      const moved = !me || distM(me.lon, me.lat, lon, lat) > 15;
+      if (inArea(lon, lat)) { me = { lon, lat }; if (moved) list(); }
       if (firstFix) {
-        firstFix = false;
-        map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 17), duration: 1400 });
-        if (!inArea(lon, lat)) say('Du bist ausserhalb des Kantons Luzern. Die App zeigt nur Gebäude im Kanton.');
+        firstFix = false; clearTimeout(fallback);
+        if (!inArea(lon, lat)) { say('Du bist ausserhalb des Kantons Luzern. Die App zeigt nur Gebäude im Kanton.'); if (auto) goHome(); return; }
+        if (auto) { map.jumpTo({ center: [lon, lat], zoom: 14.5 }); setTimeout(() => map.easeTo({ center: [lon, lat], zoom: 17, duration: 1300 }), 250); }
+        else map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 17), duration: 1400 });
       }
     }, err => {
+      clearTimeout(fallback);
       locBtn.classList.remove('busy', 'on');
-      if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null; me = null;
+      if (auto) { if (firstFix) { firstFix = false; goHome(); } return; }
       say(err.code === 1 ? 'Standort nicht freigegeben. Du kannst ihn in den Einstellungen des Browsers erlauben.' : 'Standort nicht gefunden. Bitte nochmals versuchen.');
     }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 });
+  }
+  // Ohne Standort: Luzerner Altstadt, mit kurzer Zoombewegung
+  function goHome() { map.easeTo({ center: [8.3062, 47.0518], zoom: 16.3, duration: 1300 }); }
+  function autoStart() { setTimeout(() => locate(true), 350); }
+  locBtn.onclick = () => {
+    if (watchId !== null && !auto) { navigator.geolocation.clearWatch(watchId); watchId = null; me = null; locBtn.classList.remove('on'); list(); return; }
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    locate(false);
   };
 
   // ---------- Menüs ein-/ausblenden
@@ -511,7 +578,7 @@
     document.getElementById('dSub').textContent = g.gem;
     const members = ALL.filter(f => f.properties.bagr === gid);
     document.getElementById('dChips').innerHTML = `<div class="chip"><span>Inventarisierte Gebäude</span>${members.length}</div>`;
-    ['dMore', 'dInv', 'dBagr'].forEach(id => document.getElementById(id).hidden = true);
+    ['dMore', 'dInv', 'dBagr', 'dGo'].forEach(id => document.getElementById(id).hidden = true);
     const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc');
     w.className = 'wait'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
     document.querySelector('.clabel').textContent = 'Was macht dieses Ensemble besonders?';
@@ -529,7 +596,9 @@
   }
   document.getElementById('dBagr').addEventListener('click', () => { const gid = document.getElementById('dBagr').dataset.gid; if (gid) openGroup(gid); });
   function open(id) {
-    const f = byId[id]; if (!f) return; const p = f.properties; openId = id;
+    const f = byId[id]; if (!f) return; const p = f.properties; openId = id; mark(p);
+    const go = document.getElementById('dGo'); go.hidden = false;
+    go.href = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w` : `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking`;
     const c = colOf(p), hero = document.getElementById('hero'); hero.classList.remove('plan');
     document.querySelector('.clabel').textContent = 'Was macht dieses Gebäude besonders?';
     document.getElementById('dNearLabel').textContent = 'In der Nähe';
