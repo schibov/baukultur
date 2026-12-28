@@ -14,8 +14,12 @@ const STOP = new Set(('kirche kapelle pfarrkirche wohnhaus bauernhaus gebäude s
  + 'speicher kloster schloss hotel restaurant gasthaus wirtschaft villa scheune ökonomiegebäude pfarrhaus friedhof brunnen kapelle '
  + 'katholische reformierte christkatholische anlage gebäuden nebengebäude nebengebäuden mitsamt sowie inklusive heiligen '
  + 'kirchenschatz sakristei mittelalterliche mittelalterlicher burgruine wohnteil ökonomieteil stöckli bauernhof landsitz kaplanei pfrundhaus beinhaus').split(' '));
-const words = s => new Set((s || '').toLowerCase().replace(/-/g, '').split(/[^a-zäöüéèàâ]+/).filter(w => w.length >= 6 && !STOP.has(w)));
-const wmatch = (A, B) => [...A].some(a => [...B].some(b => a === b || (a.length >= 7 && b.includes(a)) || (b.length >= 7 && a.includes(b))));
+const words = s => { const t = (s || '').toLowerCase(), set = new Set(t.replace(/-/g, '').split(/[^a-zäöüéèàâ]+/).filter(w => w.length >= 6 && !STOP.has(w)));
+  for (const m of t.matchAll(/\bst\.?\s*([a-zäöü]{3,})/g)) set.add('st_' + m[1]); return set; };
+const inPoly = (pt, geom) => { const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+  return polys.some(poly => { let c = false; const r = poly[0]; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; }); };
+const wmatch = (A, B) => [...A].some(a => [...B].some(b => a === b || (a.startsWith('st_') || b.startsWith('st_')) && false || (a.length >= 7 && b.includes(a)) || (b.length >= 7 && a.includes(b))));
 const NEAR_RX = /\b(bei|beim|vor|neben|gegenüber|hinter|unterhalb|oberhalb|nahe|südl|nördl|östl|westl|südlich|nördlich|östlich|westlich)\b/i;
 const MAXD = 60;
 const expandAdr = list => (list || '').split(/[;,]\s*(?=\D)/).flatMap(x => { x = x.trim();
@@ -45,6 +49,12 @@ SELECT ?k (SAMPLE(?wpx) AS ?wp) (GROUP_CONCAT(DISTINCT ?who; separator="; ") AS 
     r.results.bindings.forEach(b => { wd[String(parseInt(b.k.value, 10))] = { wp: b.wp && decodeURIComponent(b.wp.value.split('/wiki/')[1]), people: b.people && b.people.value, hls: b.hls && b.hls.value }; });
     log('Wikidata-Einträge mit KGS-Nr. im Kanton: ' + Object.keys(wd).length);
   } catch (e) { log('Wikidata-Fehler: ' + e); }
+  const grp = (await (await fetch('../data/baugruppen.geojson')).json()).features;
+  const ens = [];
+  kgs.forEach(a => { const pt = lv95(a.x, a.y), aw = words(a.beschreibung), gem = g => (g || '').replace(/\s*\(.*\)$/, '');
+    const hits = grp.filter(g => (g.properties.gem === gem(a.gemeinde) || g.properties.gem === gem(a.ehemaligegemeinde)) && g.geometry && inPoly(pt, g.geometry));
+    hits.forEach(g => { const nw = words(g.properties.name.replace(/^\[\w\]\s*/, '')); ens.push(`${String(a.kgs_nr).replace(/\D/g,'')} | ${a.gemeinde} | ${a.beschreibung.slice(0,60)} ⟷ ${g.properties.name} ${wmatch(nw, aw) ? '✓ NAME' : '✗ (nur Lage)'}`); }); });
+  log('\n=== ENSEMBLES (Bundespunkt liegt in Ensemble-Fläche) ===\n' + ens.join('\n'));
   const res = { adr: [], name: [], none: [] }, objHits = {};
   kgs.forEach(a => {
     const nr = String(a.kgs_nr).replace(/\D/g, ''), pt = lv95(a.x, a.y), aw = words(a.beschreibung), gem = g => (g || '').replace(/\s*\(.*\)$/, '');
