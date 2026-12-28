@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=wp3">
+<link rel="stylesheet" href="style.css?v=thema2">
 </head>
 <body>
 <div id="app">
@@ -82,10 +82,18 @@
   <!-- Spaziergänge -->
   <div id="tours">
     <div class="tours-inner">
-      <div class="eyebrow">Spaziergänge</div>
-      <h2>Bald hier: kuratierte Spaziergänge</h2>
-      <p>Ausgewählte Wege zu mehreren Gebäuden, mit Stationen und Karte. Im Prototyp folgen sie, sobald die ersten Spaziergänge zusammengestellt sind.</p>
+      <div class="eyebrow">Themen · Test</div>
+      <h2>Entdecken nach Thema</h2>
+      <p>Sammlungen aus dem Bauinventar. Tippe auf ein Thema und geh von Objekt zu Objekt.</p>
+      <div id="themeList"></div>
     </div>
+  </div>
+
+  <div class="themebar ui" id="themeBar" hidden>
+    <div class="tb-tx"><b id="thTitle"></b><span id="thCount"></span></div>
+    <button type="button" id="thPrev" aria-label="Vorheriges Objekt">‹</button>
+    <button type="button" class="next" id="thNext">Nächstes ›</button>
+    <button type="button" id="thEnd" aria-label="Thema beenden">✕</button>
   </div>
 
   <nav class="tabbar ui">
@@ -175,6 +183,6 @@
   <div class="lb-cap" id="lbCap"></div>
 </div>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="app.js?v=wp3"></script>
+<script src="app.js?v=thema2"></script>
 </body>
 </html>

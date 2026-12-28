@@ -42,7 +42,8 @@
     if (/^vor 1919$/i.test(p.bp || '')) return year >= 1919 ? 2 : 1;
     return 1;
   };
-  const passes = p => (fBew === 'alle' || String(p.bew) === fBew) && (fKdv === '0' || p.kdv === 1);
+  let theme = null; // aktives Thema (Test 28.12.)
+  const passes = p => (fBew === 'alle' || String(p.bew) === fBew) && (fKdv === '0' || p.kdv === 1) && (!theme || theme.match(p));
   const colOf = p => mode === 'bew' ? (BEW_COL[p.bew] || BEW_COL[1]) : (BAND_COL[p.band] || UNK);
 
   // ---------- Historische Karten (swisstopo Zeitreise). Optional, per Knopf.
@@ -302,8 +303,8 @@
   function list() {
     if (!map.getSource('pts')) return;
     const o = me || (() => { const c = map.getCenter(); return { lon: c.lng, lat: c.lat }; })();
-    document.querySelector('#resultsHead h2').textContent = me ? 'In deiner Nähe' : 'In der Nähe';
-    if (!me && map.getZoom() < 13.5) { count.textContent = '–'; row.innerHTML = '<div class="empty">Näher heranzoomen oder Standort einschalten.</div>'; return; }
+    document.querySelector('#resultsHead h2').textContent = theme ? theme.title + (me ? ' in deiner Nähe' : ' in der Nähe') : me ? 'In deiner Nähe' : 'In der Nähe';
+    if (!me && !theme && map.getZoom() < 13.5) { count.textContent = '–'; row.innerHTML = '<div class="empty">Näher heranzoomen oder Standort einschalten.</div>'; return; }
     const near = [];
     ALL.forEach(f => { const p = f.properties; if (!shown(p)) return; const d = distM(o.lon, o.lat, p.lon, p.lat); near.push([d, p]); });
     near.sort((x, y) => x[0] - y[0]);
@@ -753,8 +754,49 @@
   });
 
   // ---------- Tabs
+  // ---------- Themen (Test): Sammlungen nach Baugattung aus dem Bauinventar. Keine eigenen Texte: nur Fakten aus den Daten, Einführung folgt von der Denkmalpflege.
+  const THEMES = [
+    { id: 'boot', title: 'Bootshäuser', match: p => /bootshaus/i.test(p.typ || ''), src: 'Einführung der Denkmalpflege möglich aus «Berichte!» 2020/13, Rubrik «zum Glück inventarisiert»: «Bootshäuser».' },
+    { id: 'biene', title: 'Bienenhäuser', match: p => /bienenhaus/i.test(p.typ || ''), src: 'Einführung der Denkmalpflege folgt.' },
+    { id: 'muehle', title: 'Mühlen', match: p => /^mühle$/i.test(p.typ || ''), src: 'Einführung der Denkmalpflege folgt.' }
+  ];
+  const tbar = document.getElementById('themeBar');
+  let tOrder = [], tPos = -1;
+  // Reihenfolge zum «Fliegen»: Kette von Nachbar zu Nachbar, beginnend im Norden
+  function chain(ps) { const rest = ps.slice().sort((x, y) => y.lat - x.lat), out = [rest.shift()];
+    while (rest.length) { const l = out[out.length - 1]; let bi = 0, bd = 1e9; rest.forEach((p, i) => { const d = distM(l.lon, l.lat, p.lon, p.lat); if (d < bd) { bd = d; bi = i; } }); out.push(rest.splice(bi, 1)[0]); }
+    return out; }
+  function renderThemes() {
+    document.getElementById('themeList').innerHTML = THEMES.map(t => {
+      const ps = ALL.map(f => f.properties).filter(t.match), gem = {};
+      ps.forEach(p => gem[p.gem] = (gem[p.gem] || 0) + 1);
+      const top = Object.entries(gem).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([g, n]) => `${g} (${n})`).join(', ');
+      const th = ps.slice(0, 3).map(p => `<span style="--c:${colOf(p)}"><img alt="" loading="lazy" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="this.remove()"></span>`).join('');
+      return `<button type="button" class="theme" data-t="${t.id}"><div class="th-ph">${th}</div><div class="th-tx"><h3>${esc(t.title)}</h3><p>${ps.length} Objekte im Bauinventar, am meisten in ${esc(top)}.</p><small>${esc(t.src)}</small></div></button>`;
+    }).join('');
+  }
+  function startTheme(id) {
+    theme = THEMES.find(t => t.id === id); if (!theme) return;
+    tOrder = chain(ALL.map(f => f.properties).filter(p => theme.match(p) && passes(p))); tPos = -1;
+    document.getElementById('tabMap').click(); applyFilter();
+    document.getElementById('thTitle').textContent = theme.title; document.getElementById('thCount').textContent = tOrder.length + ' Objekte';
+    tbar.hidden = false; app.classList.add('theme-on');
+    const xs = tOrder.map(p => p.lon), ys = tOrder.map(p => p.lat);
+    map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { top: 150, bottom: 300, left: 40, right: 60 }, duration: 1200, maxZoom: 15 });
+  }
+  function stepTheme(d) {
+    if (!tOrder.length) return; tPos = (tPos + d + tOrder.length) % tOrder.length; const p = tOrder[tPos];
+    document.getElementById('thCount').textContent = `${tPos + 1} von ${tOrder.length}`;
+    document.getElementById('close').click();
+    map.flyTo({ center: [p.lon, p.lat], zoom: 17, duration: 1600, essential: true }); map.once('moveend', () => open(p.id));
+  }
+  function endTheme() { theme = null; tbar.hidden = true; app.classList.remove('theme-on'); applyFilter(); }
+  document.getElementById('themeList').addEventListener('click', e => { const b = e.target.closest('.theme'); if (b) startTheme(b.dataset.t); });
+  document.getElementById('thPrev').onclick = () => stepTheme(-1);
+  document.getElementById('thNext').onclick = () => stepTheme(1);
+  document.getElementById('thEnd').onclick = endTheme;
   document.getElementById('tabMap').onclick = () => { app.classList.remove('tab-tours'); tabs('tabMap'); };
-  document.getElementById('tabTours').onclick = () => { app.classList.add('tab-tours'); tabs('tabTours'); };
+  document.getElementById('tabTours').onclick = () => { renderThemes(); app.classList.add('tab-tours'); tabs('tabTours'); };
   const tabs = id => document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === id));
 
   // ---------- Suche
