@@ -292,8 +292,8 @@
       <div class="meta">${esc(p.typ || p.kat || '')}</div><h4>${esc(titleOf(p))}</h4><p>${dd ? `<span class="dist"><i class="dir" data-b="${dd.b.toFixed(0)}" title="${DIRS[Math.round(dd.b / 45) % 8]}"></i>${fmtM(dd.d)}</span>` : esc(yearTxt(p) || p.gem)}</p></button>`;
   };
   const shown = p => passes(p) && existed(p);
-  // «In der Nähe»: die nächsten Objekte (zum Standort, sonst zur Kartenmitte), max. 3 km, max. 20 – unabhängig vom Bildausschnitt
-  const NEAR_MAX = 3000, NEAR_N = 20;
+  // «In der Nähe»: die 10 nächsten Objekte (zum Standort, sonst zur Kartenmitte) – unabhängig vom Bildausschnitt
+  const NEAR_N = 10; // die 10 nächsten Objekte, ohne Distanzgrenze (Ueli 28.12.)
   let me = null, heading = null;
   const distM = (a1, b1, a2, b2) => { const k = Math.PI / 180, x = (a2 - a1) * k * Math.cos((b1 + b2) / 2 * k), y = (b2 - b1) * k; return Math.sqrt(x * x + y * y) * 6371000; };
   const bearing = (a1, b1, a2, b2) => { const k = Math.PI / 180, x = (a2 - a1) * Math.cos((b1 + b2) / 2 * k), y = b2 - b1; return (Math.atan2(x, y) / k + 360) % 360; };
@@ -305,12 +305,11 @@
     document.querySelector('#resultsHead h2').textContent = me ? 'In deiner Nähe' : 'In der Nähe';
     if (!me && map.getZoom() < 13.5) { count.textContent = '–'; row.innerHTML = '<div class="empty">Näher heranzoomen oder Standort einschalten.</div>'; return; }
     const near = [];
-    ALL.forEach(f => { const p = f.properties; if (!shown(p)) return; const d = distM(o.lon, o.lat, p.lon, p.lat); if (d <= NEAR_MAX) near.push([d, p]); });
+    ALL.forEach(f => { const p = f.properties; if (!shown(p)) return; const d = distM(o.lon, o.lat, p.lon, p.lat); near.push([d, p]); });
     near.sort((x, y) => x[0] - y[0]);
-    count.textContent = near.length > 99 ? '99+' : near.length;
     const top = near.slice(0, NEAR_N);
     row.innerHTML = top.length ? top.map(([d, p]) => card(p, me ? { d, b: bearing(o.lon, o.lat, p.lon, p.lat) } : null)).join('')
-      : '<div class="empty">Im Umkreis von 3 km keine Objekte.</div>';
+      : '<div class="empty">Keine Objekte gefunden.</div>';
     row.scrollLeft = 0; turnArrows();
   }
   function turnArrows() {
