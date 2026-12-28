@@ -657,7 +657,7 @@
     const f = byId[id]; if (!f) return; const p = f.properties; openId = id; mark(p);
     const go = document.getElementById('dGo'); go.hidden = false; document.getElementById('dShare').hidden = false; shareTarget = { title: titleOf(p), hash: '#o=' + p.id };
     try { history.replaceState(history.state, '', '#o=' + p.id); } catch (e) {}
-    go.href = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w` : `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking`;
+    routeTarget = p; go.removeAttribute('href');
     const c = colOf(p), hero = document.getElementById('hero'); hero.classList.remove('plan');
     document.querySelector('.clabel').textContent = 'Was macht dieses Gebäude besonders?';
     document.getElementById('dNearLabel').textContent = 'In der Nähe';
@@ -684,6 +684,15 @@
   }
   document.getElementById('dNear').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) open(c.dataset.id); });
   const closeSheet = () => { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); sheet.style.transform = ''; try { history.replaceState(history.state, '', location.pathname); } catch (e) {} };
+  // Route: Auswahl der Karten-App (Web kann installierte Apps nicht erkennen; Links öffnen die App, falls installiert)
+  let routeTarget = null;
+  const rsheet = document.getElementById('routeAsk');
+  document.getElementById('dGo').onclick = e => { e.preventDefault(); if (!routeTarget) return; const p = routeTarget, nm = encodeURIComponent(titleOf(p));
+    document.getElementById('rApple').href = `https://maps.apple.com/?daddr=${p.lat},${p.lon}&q=${nm}&dirflg=w`;
+    document.getElementById('rGoogle').href = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking`;
+    rsheet.hidden = false; };
+  rsheet.addEventListener('click', e => { if (e.target === rsheet || e.target.closest('a') || e.target.id === 'rCancel') rsheet.hidden = true;
+    if (e.target.id === 'rCopy') { const p = routeTarget; navigator.clipboard && navigator.clipboard.writeText(`${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`).then(() => say('Koordinaten kopiert.')); rsheet.hidden = true; } });
   // Teilen: eigener Link pro Objekt bzw. Ensemble
   let shareTarget = null;
   document.getElementById('dShare').onclick = () => {

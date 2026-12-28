@@ -361,3 +361,13 @@ button{font:inherit;color:inherit}
 .card .th:has(img:not(.ok))::after,.tc-ph:has(img:not(.ok))::after,.th-ph span:has(img:not(.ok))::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,0) 0,rgba(255,255,255,.35) 50%,rgba(255,255,255,0) 100%) no-repeat;background-size:200px 100%;animation:shimmer 1.2s linear infinite}
 .card .th,.th-ph span{position:relative}
 #dWuerd.sk{color:transparent;background:linear-gradient(90deg,#2a2a2a 0,#3a3a3a 50%,#2a2a2a 100%);background-size:400px 100%;animation:shimmer 1.2s linear infinite;border-radius:6px;min-height:60px}
+
+/* Route: Auswahl der Karten-App */
+.rcard h3{margin:0 0 12px}
+.la-card .ropt{border-radius:0;display:block;width:100%;box-sizing:border-box;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:15px 4px;font:600 16.5px Inter,sans-serif;color:var(--ink);text-decoration:none;cursor:pointer}
+.ropt::after{content:" ↗";color:var(--muted)}
+#rCopy::after{content:none}
+#rIos[hidden]{display:none}
+.rios-alt{display:none}
+#rIos[hidden]+.rios-alt{display:inline}
+#dGo{cursor:pointer}
