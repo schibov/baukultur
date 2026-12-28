@@ -280,3 +280,5 @@ button{font:inherit;color:inherit}
 .wp-text p{margin:0 0 8px}
 .wp-text .wp-foot{font-size:11.5px;color:var(--muted);line-height:1.5}
 .wp-text .wp-foot a{color:var(--orange-t)}
+/* Externe Links klar als solche erkennbar */
+.more a[target="_blank"]::after,.wp-foot a[target="_blank"]::after,.go::after{content:" ↗";font-weight:600}
