@@ -531,14 +531,26 @@
       kgsCache[p.id] = hit || null; return kgsCache[p.id];
     });
   }
+  // Wikidata über die KGS-Nummer (P381), ohne SPARQL: Suche + Entitäten (schneller, robuster)
+  const WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*&';
+  const wdGet = q => fetch(WD + q).then(r => r.json());
+  const claimIds = (ent, p) => ((ent.claims || {})[p] || []).map(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value).filter(Boolean);
   function fetchWDbyKGS(nr) {
-    const q = `SELECT ?item ?wp ?hls ?roleLabel ?who ?whoLabel ?whoHls WHERE { ?item wdt:P381 "${nr}" .
-      OPTIONAL { ?wp schema:about ?item ; schema:isPartOf <https://de.wikipedia.org/> }
-      OPTIONAL { ?item wdt:P902 ?hls }
-      OPTIONAL { VALUES (?prop ?role) { (wdt:P88 wd:Q2642760) (wdt:P84 wd:Q42973) } ?item ?prop ?who . ?who wdt:P902 ?whoHls . BIND(?role AS ?r) }
-      SERVICE wikibase:label { bd:serviceParam wikibase:language "de" . ?who rdfs:label ?whoLabel . } } LIMIT 20`;
-    return fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' } })
-      .then(r => r.json()).then(d => d.results.bindings);
+    const forms = [...new Set([nr, nr.padStart(5, '0')])];
+    return Promise.all(forms.map(f => wdGet('action=query&list=search&srlimit=3&srsearch=' + encodeURIComponent('haswbstatement:P381=' + f))))
+      .then(rs => { const ids = [...new Set(rs.flatMap(r => ((r.query || {}).search || []).map(x => x.title)))]; if (ids.length !== 1) return []; // nur bei genau einem Treffer
+        return wdGet('action=wbgetentities&props=claims|sitelinks&sitefilter=dewiki&ids=' + ids[0]).then(d => {
+          const ent = (d.entities || {})[ids[0]] || {}, rows = [];
+          const wp = ent.sitelinks && ent.sitelinks.dewiki ? 'https://de.wikipedia.org/wiki/' + encodeURIComponent(ent.sitelinks.dewiki.title.replace(/ /g, '_')) : null;
+          const hls = claimIds(ent, 'P902')[0];
+          rows.push({ wp: wp && { value: wp }, hls: hls && { value: hls } });
+          const who = [...claimIds(ent, 'P88').map(v => [v.id, 'Bauherr']), ...claimIds(ent, 'P84').map(v => [v.id, 'Architekt'])].slice(0, 6);
+          if (!who.length) return rows;
+          return wdGet('action=wbgetentities&props=claims|labels&languages=de&ids=' + who.map(w => w[0]).join('|')).then(d2 => {
+            who.forEach(([id, role]) => { const w = (d2.entities || {})[id] || {}, h = claimIds(w, 'P902')[0];
+              if (h) rows.push({ who: { value: id }, whoHls: { value: h }, whoLabel: { value: ((w.labels || {}).de || {}).value || '' }, role }); });
+            return rows; });
+        }); });
   }
   function loadLinks(p, adr) {
     const box = document.getElementById('dMore');
@@ -559,7 +571,7 @@
           if (!wpKgs && b.wp && !seen.has('wp')) { seen.add('wp'); extra.push(`<a href="${esc(b.wp.value)}" target="_blank" rel="noopener">Wikipedia</a> <span class="lsrc">über KGS-Nr. in Wikidata</span>`); }
           if (b.hls && !seen.has('hls')) { seen.add('hls'); extra.push(`<a href="https://hls-dhs-dss.ch/de/articles/${esc(b.hls.value)}/" target="_blank" rel="noopener">Historisches Lexikon der Schweiz</a>`); }
           if (b.whoHls && !seen.has(b.who.value)) { seen.add(b.who.value);
-            const role = /Q2642760/.test(b.r ? b.r.value : '') ? 'Bauherr' : 'Architekt';
+            const role = b.role || 'Architekt';
             extra.push(`${role}: <a href="https://hls-dhs-dss.ch/de/articles/${esc(b.whoHls.value)}/" target="_blank" rel="noopener">${esc(b.whoLabel ? b.whoLabel.value : '')}</a> <span class="lsrc">HLS</span>`); }
         });
         extra.sort((x, y) => (y.startsWith('Bauherr') ? 1 : 0) - (x.startsWith('Bauherr') ? 1 : 0));
