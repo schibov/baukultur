@@ -6,10 +6,11 @@
     wohnbau: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V10"/><path d="M9.5 20.5v-6h5v6"/></svg>',
     landwirtschaft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.5V10l9-6 9 6v10.5z"/><path d="M8 20.5v-7h8v7M8 13.5l8 7M16 13.5l-8 7"/></svg>',
     gewerbe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V11l4.5 2.7V11l4.5 2.7V11l4.5 2.7V21M3 21h18"/></svg>',
-    andere: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/></svg>'
+    andere: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/></svg>',
+    schiff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h18l-2.5 4.5h-13z"/><path d="M6 15v-4h12v4"/><path d="M10 11V7h3v4"/></svg>'
   };
   const KINDS = Object.keys(ICON);
-  const kind = k => /Kirchlich/.test(k) ? 'sakral' : /Wohn/.test(k) ? 'wohnbau' : /Landwirt/.test(k) ? 'landwirtschaft'
+  const kind = k => /Schiff/.test(k) ? 'schiff' : /Kirchlich/.test(k) ? 'sakral' : /Wohn/.test(k) ? 'wohnbau' : /Landwirt/.test(k) ? 'landwirtschaft'
     : /Gewerbe|Industrie/.test(k) ? 'gewerbe' : /Öffentlich|Dienstleistung|Wehr|Verkehr/.test(k) ? 'oeffentlich' : 'andere';
   const BEW = { 3: 'schützenswert', 2: 'erhaltenswert', 1: 'dokumentiert', 0: 'nicht bewertet' };
   const BEW_COL = { 3: '#0B1E5B', 2: '#2F6BEB', 1: '#A3A29C', 0: '#A3A29C' };
@@ -141,7 +142,7 @@
   const tryStart = () => { if (mapReady && dataReady && !started) { started = true; setup(); deepLink(); } };
   // Geteilter Link (#o=ID oder #g=ID): Titelseite überspringen und Objekt öffnen
   function deepLink() {
-    const m = /^#([og])=([0-9A-Fa-f-]{36})$/.exec(location.hash); if (!m) return;
+    const m = /^#([og])=([0-9A-Fa-f-]{36}|KGS-\d+)$/.exec(location.hash); if (!m) return;
     const id = m[2].toUpperCase(); app.classList.add('started'); map.resize();
     if (m[1] === 'o') { const f = byId[id] || byId[id.toLowerCase()]; if (!f) return; const p = f.properties; map.jumpTo({ center: [p.lon, p.lat], zoom: 17 }); open(p.id); }
     else { const f = grpById[id] || grpById[id.toLowerCase()]; if (!f) return; map.jumpTo({ center: [f.properties.lon, f.properties.lat], zoom: 16 }); openGroup(f.properties.id); }
@@ -151,6 +152,8 @@
     .then(([obj, bg]) => {
       ALL = obj.features.filter(f => f.properties.bew >= 2 || f.properties.kdv);
       DOC = obj.features.filter(f => f.properties.bew === 1 && !f.properties.kdv); // «Dokumentation»: nicht im Kartendienst des Kantons, daher kein Infotext → nicht gezeigt
+      DOC.filter(f => WP_EXTRA[f.properties.id]).forEach(f => { Object.assign(f.properties, WP_EXTRA[f.properties.id]); ALL.push(f); }); // «Dokumentation» mit Wikipedia-Artikel
+      SHIPS.forEach((sh, i) => ALL.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [sh.lon, sh.lat] }, properties: { id: 'KGS-' + sh.kgs, name: sh.name, typ: 'Dampfschiff', kat: 'Schiff', bew: 0, kdv: 0, gem: 'Luzern', plz: '6005 Luzern', bj: sh.bj || null, lon: sh.lon, lat: sh.lat, wp: sh.wp, wimg: sh.img, kgs: sh.kgs, ship: 1 } }));
       [...ALL, ...DOC].forEach(f => { const p = f.properties; p.g = f.geometry.type; p.kind = kind(p.kat); p.band = band(p); byId[p.id] = f; });
       bg.features.forEach(f => { const g = f.properties; g.name = String(g.name || '').replace(/^\[[^\]]*\]\s*/, ''); BAGR[g.id] = g.name;
         const cs = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flat(3);
@@ -498,6 +501,29 @@
       w.className = 'wait'; w.textContent = 'Information konnte nicht geladen werden. Bitte später nochmals versuchen.';
     });
   }
+  // Objekte ohne Information der Denkmalpflege: Text aus Wikipedia, Foto aus Wikimedia Commons
+  const stripTags = h => { const d = document.createElement('div'); d.innerHTML = h || ''; return (d.textContent || '').trim(); };
+  function loadWiki(p) {
+    const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc'), tag = document.getElementById('heroTag');
+    document.querySelector('.clabel').textContent = 'Aus Wikipedia';
+    if (p.ship) document.getElementById('dSub').textContent = 'Winterliegeplatz Werft SGV, Luzern · im Sommer auf dem See unterwegs';
+    w.className = 'wait sk'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
+    fetch('https://de.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(p.wp.replace(/ /g, '_'))).then(r => r.json()).then(d => {
+      if (openId !== p.id) return;
+      if (d && d.extract) { w.className = ''; w.textContent = d.extract;
+        const url = 'https://de.wikipedia.org/wiki/' + encodeURIComponent(p.wp.replace(/ /g, '_'));
+        ws.innerHTML = `Wikipedia, Artikel «<a href="${esc(url)}" target="_blank" rel="noopener">${esc(d.title || p.wp)}</a>», Lizenz <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>`; }
+      else { w.className = 'wait'; w.textContent = 'Zu diesem Objekt gibt es noch keine Information.'; }
+    }).catch(() => { if (openId === p.id) { w.className = 'wait'; w.textContent = 'Information konnte nicht geladen werden. Bitte später nochmals versuchen.'; } });
+    if (!p.wimg) { tag.textContent = 'Foto folgt'; return; }
+    fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=900&titles=' + encodeURIComponent('File:' + p.wimg))
+      .then(r => r.json()).then(d => { if (openId !== p.id) return;
+        const pg = Object.values((d.query || {}).pages || {})[0] || {}, ii = (pg.imageinfo || [])[0], md = ii && ii.extmetadata || {};
+        const lic = md.LicenseShortName && md.LicenseShortName.value, who = stripTags(md.Artist && md.Artist.value);
+        if (!ii || !lic) { tag.textContent = 'Foto folgt'; return; } // ohne Lizenzangabe kein Foto
+        showPhoto(p, ii.thumburl || ii.url, `Foto: ${esc(who || 'unbekannt')}, ${esc(lic)}, <a href="${esc(ii.descriptionurl || '')}" target="_blank" rel="noopener">Wikimedia Commons</a>`, 'commons'); })
+      .catch(() => { if (openId === p.id) tag.textContent = 'Foto folgt'; });
+  }
   // Foto der Denkmalpflege
   let photoSrc = '', photos = [], lbIdx = 0;
   // Vollbild: vorbereitet für mehrere Fotos pro Objekt (Wischen links/rechts, Punkte), zeigt derzeit eines
@@ -544,6 +570,20 @@
   //  3. nicht, wenn der Name «bei, beim, vor …» enthält (Nachbarbau)
   //  4. pro KGS-Eintrag nur ein Bau: zuerst Adresse+Name, dann Name, dann Adresse (nur Adresse bei mehreren Kandidaten nur bis 15 m)
   //  5. Ersatz: Ensemble, wenn kein Bau passt, der KGS-Punkt in der Ensemble-Fläche liegt, der Name passt und der Eintrag eine Anlage ist
+  // Objekte mit Text aus Wikipedia statt von der Denkmalpflege (Ueli 29.12.) – von Hand bestätigte Liste:
+  // automatische Suche (Wikipedia-Artikel ≤ 100 m + gleiches Namenswort) ergab 8 Treffer, davon 4 falsch → nur die richtigen übernommen.
+  const WP_EXTRA = {
+    'DDB0DA38-B96C-4602-A553-CB52F4ECEFDC': { wp: 'Kultur- und Kongresszentrum Luzern', wimg: 'Luzern asv2022-10 Kultur- und Kongresszentrum.jpg' },
+    'CA4ADF9D-589E-47EC-A618-BAE1211B9575': { wp: 'Bahnhof Luzern', wimg: 'Luzern asv2022-10 Bahnhof img1.jpg' },
+    '700301CF-5BA2-432D-B069-47FB4F4D4D53': { wp: 'Seebrücke Luzern', wimg: 'Seebrücke Reuss Luzern LU 20170319-jag9889.jpg' },
+    'A43AA8CA-F027-434C-B57C-93B4CE8A6C38': { wp: 'Schweizerische Vogelwarte Sempach' },
+    '7794F9DA-587D-43C4-8622-999BDE7B3C1D': { wp: 'Hans Erni Museum' }
+  };
+  // Dampfschiffe aus dem Bundesinventar (KGS), Winterliegeplatz Werft SGV; Lage entlang der Stege verteilt (ungefähr)
+  const SHIPS = [['3721', 'Dampfschiff Gallia', 'Gallia (Schiff, 1913)', 'DS GALLIA 007p.jpg', 1913], ['3722', 'Dampfschiff Schiller', 'Schiller (Schiff, 1906)', 'Schiller1.jpg', 1906],
+    ['3723', 'Dampfschiff Stadt Luzern', 'Stadt Luzern (Schiff, 1928)', 'Stadtluzern1.jpg', 1928], ['3724', 'Dampfschiff Unterwalden', 'Unterwalden (Schiff, 1902)', 'Unterwalden 2011 6.jpg', 1902],
+    ['3725', 'Dampfschiff Uri', 'Uri (Schiff)', 'Dampfschiff Uri in Luzern.JPG', null]]
+    .map(([kgs, name, wp, img, bj], i) => ({ kgs, name, wp, img, bj, lon: 8.316422 + (i - 2) * 0.000184, lat: 47.048471 + (i - 2) * 0.000126 }));
   const KGS_SPECIAL = [ // Sonderfälle, einzeln entschieden (Ueli 28./29.12.)
     { kgs: '3855', objs: ['F2733142-8764-4908-9A2B-1C7931A4F5BA', '91A8DD8E-F1BD-4FA6-B23B-D4AF4C9F2252'], grp: '5CE8F27B-AEB4-4034-A28B-B992037165AF' }, // Kloster St. Urban: auch bei der Klosterkirche (Chor, Schiff)
     { kgs: '3729', objs: ['AC3D2C28-67AA-4783-BB0D-5FB5A57701EC'] } // Wasserturm: im KGS zusammen mit der Kapellbrücke
@@ -585,6 +625,7 @@
       const g = GRP.find(f => gems.includes(f.properties.gem) && f.geometry && inPoly(pt, f.geometry) && kMatch(kWords(f.properties.name), aw));
       if (g) grps[g.properties.id] = a;
     });
+    SHIPS.forEach(sh => { const a = list.find(x => String(x.kgs_nr).replace(/\D/g, '') === sh.kgs); if (a) objs['KGS-' + sh.kgs] = a; });
     KGS_SPECIAL.forEach(s => { const a = list.find(x => String(x.kgs_nr).replace(/\D/g, '') === s.kgs); if (!a) return;
       (s.objs || []).forEach(id => { objs[id] = a; if (s.grp) anl[id] = 1; }); if (s.grp) grps[s.grp] = a; });
     return { objs, grps, anl };
@@ -639,13 +680,14 @@
         box.innerHTML = '<div class="slabel">Mehr erfahren</div>' + [wp ? wpLine(wp) : null, ...(extra || [])].filter(Boolean).map(l => `<div class="more">${l}</div>`).join(''); box.hidden = false; };
       const inv = document.getElementById('dInv'); const kcat = (k.kgs_kategorie || '').split('.')[0];
       inv.insertAdjacentHTML('beforeend', `<div class="kgs-line">Kulturgüterschutz-Inventar des Bundes: «${esc(k.beschreibung || '')}», KGS-Nr. ${esc(nr)}, Kategorie ${esc(kcat)}${kcat === 'A' ? ' (nationale Bedeutung)' : kcat === 'B' ? ' (regionale Bedeutung)' : ''}.</div>`); inv.hidden = false;
-      const wp0 = wpKgs ? wpKgs.replace(/^http:/, 'https:') : null;
+      const own = !isGroup && byId[key] && byId[key].properties.wp; // Text kommt schon aus Wikipedia
+      const wp0 = wpKgs && !own ? wpKgs.replace(/^http:/, 'https:') : null;
       render(wp0);
       if (!nr) return;
       fetchWDbyKGS(nr).then(rows => {
         const extra = [], seen = new Set(); let wp = wp0;
         rows.forEach(b => {
-          if (!wp && b.wp) wp = b.wp.value;
+          if (!wp && b.wp && !own) wp = b.wp.value;
           if (b.hls && !seen.has('hls')) { seen.add('hls'); extra.push([-1, `<a href="https://hls-dhs-dss.ch/de/articles/${esc(b.hls.value)}/" target="_blank" rel="noopener">Historisches Lexikon der Schweiz</a><span class="src">Artikel ${zu} · Link</span>`]); }
           if (b.who && !seen.has(b.who.value)) { seen.add(b.who.value);
             const ls = [b.whoHls && `<a href="https://hls-dhs-dss.ch/de/articles/${esc(b.whoHls.value)}/" target="_blank" rel="noopener">HLS</a>`, b.whoWp && `<a href="${esc(b.whoWp)}" target="_blank" rel="noopener">Wikipedia</a>`].filter(Boolean).join(' · ');
@@ -722,13 +764,18 @@
     { const img = document.getElementById('heroImg'); img.hidden = true; img.removeAttribute('src'); document.getElementById('heroCredit').hidden = true;
       photoSrc = ''; photos = []; app.classList.remove('photo'); const tag = document.getElementById('heroTag'); tag.hidden = false; tag.textContent = 'Foto wird geladen …';
       document.getElementById('dMore').hidden = true; }
-    showPhoto(p, 'https://www.geo.lu.ch/cmi/getimage.php?guid=' + p.id.toUpperCase(), 'Foto: Denkmalpflege Kanton Luzern', 'dp'); // sofort laden, nicht auf die Abfrage warten
     document.getElementById('dInv').innerHTML = ''; document.getElementById('dInv').hidden = true;
-    loadDP(p); loadLinks(p.id, false);
+    if (p.wp) { loadWiki(p); } else {
+      showPhoto(p, 'https://www.geo.lu.ch/cmi/getimage.php?guid=' + p.id.toUpperCase(), 'Foto: Denkmalpflege Kanton Luzern', 'dp'); // sofort laden, nicht auf die Abfrage warten
+      loadDP(p); }
+    loadLinks(p.id, false);
     const bg = document.getElementById('dBagr');
     if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.dataset.gid = p.bagr;
       bg.innerHTML = `<span class="bg-k">Gehört zum Ensemble</span><b>${esc(BAGR[p.bagr])}</b><span class="bg-go">›</span>`; } else { bg.hidden = true; bg.dataset.gid = ''; }
-    document.getElementById('dSrc').innerHTML = `<b>Einstufung im Bauinventar:</b> ${esc(BEW[p.bew])}${p.kdv ? ', eingetragen im Kantonalen Denkmalverzeichnis (rechtlich geschützt)' : ''}.<br>` + '<b>Text, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Mehr erfahren:</b> nur bei Bauten, die die App dem Kulturgüterschutz-Inventar des Bundes (KGS) zuordnen kann (höchstens 60 m entfernt und gleiche Adresse oder gleicher Name; einzelne Sonderfälle von Hand). Über die KGS-Nummer findet Wikidata den Wikipedia-Artikel, den HLS-Artikel und beteiligte Personen. Von Wikipedia zeigt die App die Einleitung wörtlich (CC BY-SA); KGS und HLS nur als Link.<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
+    if (p.wp) document.getElementById('dSrc').innerHTML = (p.ship ? `<b>Objekt:</b> Kulturgüterschutz-Inventar des Bundes (KGS-Nr. ${esc(p.kgs)}). Standort ungefähr: Winterliegeplatz bei der Werft der SGV; im Sommer auf dem See unterwegs.<br>`
+        : `<b>Objekt:</b> Bauinventar Kanton Luzern, Einstufung «dokumentiert». Die Denkmalpflege hat dazu keine Information veröffentlicht.<br>`)
+      + '<b>Text:</b> Einleitung des Wikipedia-Artikels, wörtlich (Lizenz CC BY-SA 4.0). Zuordnung von Hand geprüft.<br><b>Foto:</b> Wikimedia Commons (Urheber und Lizenz beim Foto).';
+    else document.getElementById('dSrc').innerHTML = `<b>Einstufung im Bauinventar:</b> ${esc(BEW[p.bew])}${p.kdv ? ', eingetragen im Kantonalen Denkmalverzeichnis (rechtlich geschützt)' : ''}.<br>` + '<b>Text, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Mehr erfahren:</b> nur bei Bauten, die die App dem Kulturgüterschutz-Inventar des Bundes (KGS) zuordnen kann (höchstens 60 m entfernt und gleiche Adresse oder gleicher Name; einzelne Sonderfälle von Hand). Über die KGS-Nummer findet Wikidata den Wikipedia-Artikel, den HLS-Artikel und beteiligte Personen. Von Wikipedia zeigt die App die Einleitung wörtlich (CC BY-SA); KGS und HLS nur als Link.<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
       + 'Mehr in der <a href="https://map.geo.lu.ch/kulturgueter/denkmaeler" target="_blank" rel="noopener">Karte des Kantons</a>.';
     const dd = g => (g.properties.lon - p.lon) ** 2 + ((g.properties.lat - p.lat) * 1.5) ** 2;
     const near = ALL.filter(g => g !== f && shown(g.properties)).sort((a, z) => dd(a) - dd(z)).slice(0, 8);
