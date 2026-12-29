@@ -10,10 +10,11 @@ const kMatch=(A,B)=>[...A].some(a=>[...B].some(b=>a===b||(a.length>=7&&b.include
 const F=(await(await fetch('../data/objekte.geojson')).json()).features.map(f=>f.properties);
 const DOC=F.filter(p=>p.bew===1&&!p.kdv);log('Dokumentation: '+DOC.length);
 const q=`PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX schema: <http://schema.org/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT ?i ?wp ?c (SAMPLE(?img) AS ?im) (SAMPLE(?k) AS ?kgs) (SAMPLE(?inc) AS ?in) WHERE { ?i wdt:P625 ?c . ?wpx schema:about ?i ; schema:isPartOf <https://de.wikipedia.org/> ; schema:name ?wp .
- FILTER(CONTAINS(STR(?c),"Point(8.") || CONTAINS(STR(?c),"Point(7.")) OPTIONAL{?i wdt:P18 ?img} OPTIONAL{?i wdt:P381 ?k} OPTIONAL{?i wdt:P571 ?inc} } GROUP BY ?i ?wp ?c`;
+PREFIX wd: <http://www.wikidata.org/entity/>
+SELECT ?i ?wp ?c (SAMPLE(?img) AS ?im) (SAMPLE(?k) AS ?kgs) (SAMPLE(?inc) AS ?in) WHERE { { ?i wdt:P131+ wd:Q12121 } UNION { VALUES ?ks {"03721" "03722" "03723" "03724" "03725"} ?i wdt:P381 ?ks } ?i wdt:P625 ?c . ?wpx schema:about ?i ; schema:isPartOf <https://de.wikipedia.org/> ; schema:name ?wp .
+ OPTIONAL{?i wdt:P18 ?img} OPTIONAL{?i wdt:P381 ?k} OPTIONAL{?i wdt:P571 ?inc} } GROUP BY ?i ?wp ?c`;
 let W=[];try{const r=await(await fetch('https://qlever.dev/api/wikidata?query='+encodeURIComponent(q))).json();
- W=r.results.bindings.map(b=>{const m=b.c.value.match(/Point\(([\d.\-]+) ([\d.\-]+)\)/);return m&&{q:b.i.value.split('/').pop(),wp:b.wp.value,lon:+m[1],lat:+m[2],img:b.im&&decodeURIComponent(b.im.value.split('FilePath/')[1]||''),kgs:b.kgs&&b.kgs.value,inc:b.in&&b.in.value.slice(0,4)};}).filter(x=>x&&x.lon>7.8&&x.lon<8.55&&x.lat>46.75&&x.lat<47.3);
+ W=r.results.bindings.map(b=>{const m=b.c.value.match(/Point\(([\d.\-]+) ([\d.\-]+)\)/i);return m&&{q:b.i.value.split('/').pop(),wp:b.wp.value,lon:+m[1],lat:+m[2],img:b.im&&decodeURIComponent(b.im.value.split('FilePath/')[1]||''),kgs:b.kgs&&b.kgs.value,inc:b.in&&b.in.value.slice(0,4)};}).filter(x=>x&&x.lon>7.8&&x.lon<8.55&&x.lat>46.75&&x.lat<47.3);
  log('Wikipedia-Artikel mit Koordinaten im Gebiet: '+W.length);}catch(e){log('QLever-Fehler '+e);}
 const hits=[],near=[],res={};
 DOC.forEach(p=>{const pw=kWords(p.name);const c=W.map(w=>({w,d:meters([w.lon,w.lat],[p.lon,p.lat])})).filter(x=>x.d<=250).sort((a,b)=>a.d-b.d);
