@@ -150,7 +150,7 @@
   Promise.all([fetch('data/objekte.geojson').then(r => r.json()), fetch('data/baugruppen.geojson').then(r => r.json()), loadIcons()])
     .then(([obj, bg]) => {
       ALL = obj.features.filter(f => f.properties.bew >= 2 || f.properties.kdv);
-      DOC = obj.features.filter(f => f.properties.bew === 1 && !f.properties.kdv); // «Dokumentation»: erst zeigen, wenn feststeht, dass es einen Infotext gibt (Ueli 29.12.)
+      DOC = obj.features.filter(f => f.properties.bew === 1 && !f.properties.kdv); // «Dokumentation»: nicht im Kartendienst des Kantons, daher kein Infotext → nicht gezeigt
       [...ALL, ...DOC].forEach(f => { const p = f.properties; p.g = f.geometry.type; p.kind = kind(p.kat); p.band = band(p); byId[p.id] = f; });
       bg.features.forEach(f => { const g = f.properties; g.name = String(g.name || '').replace(/^\[[^\]]*\]\s*/, ''); BAGR[g.id] = g.name;
         const cs = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flat(3);
@@ -434,7 +434,7 @@
   function hideEmpty(ids, complete) {
     if (!ids) return; const s = new Set(ids);
     const before = ALL.length; ALL = ALL.filter(f => !s.has(f.properties.id));
-    if (complete && DOC.length) { ALL = ALL.concat(DOC.filter(f => !s.has(f.properties.id))); DOC = []; } // «Dokumentation» nur mit Infotext
+    // «Dokumentation» bleibt ausgeblendet: diese Objekte fehlen im Kartendienst des Kantons, es gibt keinen Infotext (geprüft 29.12.)
     if (ALL.length !== before) applyFilter();
   }
   function applyYears(d) {
