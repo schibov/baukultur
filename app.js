@@ -577,7 +577,8 @@
     'CA4ADF9D-589E-47EC-A618-BAE1211B9575': { wp: 'Bahnhof Luzern', wimg: 'Luzern asv2022-10 Bahnhof img1.jpg' },
     '700301CF-5BA2-432D-B069-47FB4F4D4D53': { wp: 'Seebrücke Luzern', wimg: 'Seebrücke Reuss Luzern LU 20170319-jag9889.jpg' },
     'A43AA8CA-F027-434C-B57C-93B4CE8A6C38': { wp: 'Schweizerische Vogelwarte Sempach' },
-    '7794F9DA-587D-43C4-8622-999BDE7B3C1D': { wp: 'Hans Erni Museum' }
+    '7794F9DA-587D-43C4-8622-999BDE7B3C1D': { wp: 'Hans Erni Museum' },
+    'B18A592C-1536-4914-B57F-0CAE86442079': { wp: 'Verkehrshaus der Schweiz', wimg: '00 9020 Luzern (CH) - Verkehrshaus.jpg' } // Sonderfall (Ueli 29.12.): im Bauinventar nur «Schienenhallen II/III»
   };
   // Dampfschiffe aus dem Bundesinventar (KGS), Winterliegeplatz Werft SGV; Lage entlang der Stege verteilt (ungefähr)
   const SHIPS = [['3721', 'Dampfschiff Gallia', 'Gallia (Schiff, 1913)', 'DS GALLIA 007p.jpg', 1913], ['3722', 'Dampfschiff Schiller', 'Schiller (Schiff, 1906)', 'Schiller1.jpg', 1906],
