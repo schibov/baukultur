@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>WP-Abgleich (Test)</title>
+<style>body{font:13px/1.35 system-ui;margin:12px}pre{white-space:pre-wrap}</style></head><body><pre id="out">läuft …</pre>
+<script>
+const out=document.getElementById('out');const log=s=>out.textContent+='\n'+s;
+const meters=(a,b)=>Math.hypot((a[0]-b[0])*Math.cos(b[1]*Math.PI/180)*111320,(a[1]-b[1])*111320);
+const STOP=new Set(('kirche kapelle pfarrkirche wohnhaus bauernhaus gebäude strasse brücke schulhaus luzern ehemalige ehemaliger ehemaliges ehemals speicher kloster schloss hotel restaurant gasthaus wirtschaft villa scheune ökonomiegebäude pfarrhaus friedhof brunnen katholische reformierte christkatholische anlage gebäuden nebengebäude nebengebäuden mitsamt sowie inklusive heiligen kirchenschatz sakristei mittelalterliche mittelalterlicher burgruine wohnteil ökonomieteil stöckli bauernhof landsitz kaplanei pfrundhaus beinhaus schweiz schweizer kanton gemeinde').split(' '));
+const kWords=s=>{const t=(s||'').toLowerCase(),set=new Set(t.replace(/-/g,'').split(/[^a-zäöüéèàâ]+/).filter(w=>w.length>=6&&!STOP.has(w)));for(const m of t.matchAll(/\bst(?:\.\s*|\s+)([a-zäöü]{3,})/g))set.add('st_'+m[1]);return set;};
+const kMatch=(A,B)=>[...A].some(a=>[...B].some(b=>a===b||(a.length>=7&&b.includes(a))||(b.length>=7&&a.includes(b))));
+(async()=>{out.textContent='';
+const F=(await(await fetch('../data/objekte.geojson')).json()).features.map(f=>f.properties);
+const DOC=F.filter(p=>p.bew===1&&!p.kdv);log('Dokumentation: '+DOC.length);
+const q=`PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX schema: <http://schema.org/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?i ?wp ?c (SAMPLE(?img) AS ?im) (SAMPLE(?k) AS ?kgs) (SAMPLE(?inc) AS ?in) WHERE { ?i wdt:P625 ?c . ?wpx schema:about ?i ; schema:isPartOf <https://de.wikipedia.org/> ; schema:name ?wp .
+ FILTER(CONTAINS(STR(?c),"Point(8.") || CONTAINS(STR(?c),"Point(7.")) OPTIONAL{?i wdt:P18 ?img} OPTIONAL{?i wdt:P381 ?k} OPTIONAL{?i wdt:P571 ?inc} } GROUP BY ?i ?wp ?c`;
+let W=[];try{const r=await(await fetch('https://qlever.dev/api/wikidata?query='+encodeURIComponent(q))).json();
+ W=r.results.bindings.map(b=>{const m=b.c.value.match(/Point\(([\d.\-]+) ([\d.\-]+)\)/);return m&&{q:b.i.value.split('/').pop(),wp:b.wp.value,lon:+m[1],lat:+m[2],img:b.im&&decodeURIComponent(b.im.value.split('FilePath/')[1]||''),kgs:b.kgs&&b.kgs.value,inc:b.in&&b.in.value.slice(0,4)};}).filter(x=>x&&x.lon>7.8&&x.lon<8.55&&x.lat>46.75&&x.lat<47.3);
+ log('Wikipedia-Artikel mit Koordinaten im Gebiet: '+W.length);}catch(e){log('QLever-Fehler '+e);}
+const hits=[],near=[],res={};
+DOC.forEach(p=>{const pw=kWords(p.name);const c=W.map(w=>({w,d:meters([w.lon,w.lat],[p.lon,p.lat])})).filter(x=>x.d<=250).sort((a,b)=>a.d-b.d);
+ const m=c.filter(x=>x.d<=100&&kMatch(pw,kWords(x.w.wp)));
+ if(m.length){hits.push(`${p.id} | ${p.name} [${p.gem}] → ${m[0].w.wp} ${Math.round(m[0].d)}m${m.length>1?'  (weitere: '+m.slice(1).map(x=>x.w.wp+' '+Math.round(x.d)+'m').join('; ')+')':''}`);res[p.id]={wp:m[0].w.wp,q:m[0].w.q,img:m[0].w.img||null};}
+ else{const n=c.filter(x=>kMatch(pw,kWords(x.w.wp)));if(n.length)near.push(`${p.name} [${p.gem}] ~ ${n[0].w.wp} ${Math.round(n[0].d)}m`);}});
+log('\nTREFFER ('+hits.length+')\n'+hits.join('\n'));log('\nNAME PASST, ABER 100–250 m ('+near.length+')\n'+near.join('\n'));
+const ships=W.filter(w=>['3721','03721','3722','03722','3723','03723','3724','03724','3725','03725'].includes(w.kgs));
+log('\nSCHIFFE\n'+JSON.stringify(ships));
+const sh=W.filter(w=>/^(Gallia|Schiller|Stadt Luzern|Unterwalden|Uri) \(Schiff/.test(w.wp));log(JSON.stringify(sh));
+log('\nJSON\n'+JSON.stringify(res));log('\nFERTIG');})().catch(e=>log('FEHLER '+e));
+</script></body></html>
