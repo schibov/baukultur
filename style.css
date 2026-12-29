@@ -372,3 +372,28 @@ button{font:inherit;color:inherit}
 #rIos[hidden]+.rios-alt{display:inline}
 #dGo{cursor:pointer}
 #dWsrc a{color:inherit;text-decoration:underline}
+
+/* Meine Entdeckungen */
+#ach{position:absolute;inset:0;bottom:var(--tabh);z-index:18;background:var(--stone);opacity:0;pointer-events:none;transition:opacity .25s ease;overflow-y:auto;padding-top:calc(env(safe-area-inset-top) + 40px)}
+#app.tab-ach #ach{opacity:1;pointer-events:auto}
+#app.tab-ach .help-btn,#app.tab-ach .map-credit,#app.tab-ach .clean-btn{display:none}
+.ach-g{margin:22px 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.achc{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:8px;box-shadow:0 2px 10px -6px rgba(0,0,0,.2)}
+.achc .ai{flex:0 0 36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#ECEAE3;color:#8A8984;font-size:17px}
+.achc.got .ai{background:#FF6B1A;color:#fff}
+.achc .at{flex:1;min-width:0}
+.achc b{display:block;font-size:15px}
+.achc .ac{font-size:13px;color:var(--muted);margin-top:2px}
+.achc .atx{font-size:13px;margin-top:6px}
+.achc .bar{height:5px;border-radius:3px;background:#ECEAE3;margin-top:8px;overflow:hidden}
+.achc .bar i{display:block;height:100%;background:#FF6B1A;border-radius:3px}
+.achc .an{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-top:4px}
+.achc .next{border:0;background:none;color:var(--ink);font:inherit;font-size:12px;font-weight:600;text-decoration:underline;padding:0;cursor:pointer;min-height:24px}
+.ach-h{margin:26px 0 10px;font-size:17px}
+.ach-seen{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+.ach-seen .card{flex:0 0 150px}
+.ach-note{margin-top:22px}
+.ach-off{margin:8px 0 30px;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:10px 16px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}
+.go.stamp{cursor:pointer}
+.go.stamp.far{opacity:.55}
+.go.stamp.done{background:#FFF1E8;border-color:#FF6B1A;color:#B8460B}

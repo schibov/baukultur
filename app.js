@@ -263,7 +263,7 @@
     i = Math.max(0, Math.min(YEARS.length - 1, i)); if (i === wIdx) return;
     wIdx = i; const y = YEARS[i]; year = y === 'heute' ? null : y;
     ws.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i));
-    legend(); setHist(); document.getElementById('yrReset').hidden = !year;
+    legend(); setHist(); document.getElementById('yrReset').hidden = !year; if (year) achYear();
     clearTimeout(fT); fT = setTimeout(applyFilter, 90);
   };
   ws.querySelector('button').classList.add('on');
@@ -310,7 +310,7 @@
   const shown = p => passes(p) && existed(p);
   // «In der Nähe»: die 10 nächsten Objekte (zum Standort, sonst zur Kartenmitte) – unabhängig vom Bildausschnitt
   const NEAR_N = 10; // die 10 nächsten Objekte, ohne Distanzgrenze (Ueli 28.12.)
-  let me = null, heading = null;
+  let me = null, heading = null, stampWait = null;
   const distM = (a1, b1, a2, b2) => { const k = Math.PI / 180, x = (a2 - a1) * k * Math.cos((b1 + b2) / 2 * k), y = (b2 - b1) * k; return Math.sqrt(x * x + y * y) * 6371000; };
   const bearing = (a1, b1, a2, b2) => { const k = Math.PI / 180, x = (a2 - a1) * Math.cos((b1 + b2) / 2 * k), y = b2 - b1; return (Math.atan2(x, y) / k + 360) % 360; };
   const fmtM = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
@@ -373,7 +373,8 @@
       locBtn.classList.remove('busy'); locBtn.classList.add('on');
       showMe(lon, lat, accuracy);
       const moved = !me || distM(me.lon, me.lat, lon, lat) > 15;
-      if (inArea(lon, lat)) { me = { lon, lat }; if (moved) list(); }
+      if (inArea(lon, lat)) { me = { lon, lat }; if (moved) list(); if (openId && byId[openId]) stampBtn(byId[openId].properties);
+        if (stampWait && stampWait === openId) { stampWait = null; document.getElementById('dStamp').click(); } }
       if (firstFix) {
         firstFix = false; clearTimeout(fallback);
         if (!inArea(lon, lat)) { say('Du bist ausserhalb des Kantons Luzern. Die App zeigt nur Gebäude im Kanton.'); if (auto) goHome(); return; }
@@ -750,7 +751,7 @@
   document.getElementById('dBagr').addEventListener('click', () => { const gid = document.getElementById('dBagr').dataset.gid; if (gid) openGroup(gid); });
   function open(id) {
     const f = byId[id]; if (!f) return; const p = f.properties; openId = id; mark(p);
-    const go = document.getElementById('dGo'); go.hidden = false; document.getElementById('dShare').hidden = false; shareTarget = { title: titleOf(p), hash: '#o=' + p.id };
+    const go = document.getElementById('dGo'); go.hidden = false; document.getElementById('dShare').hidden = false; stampBtn(p); shareTarget = { title: titleOf(p), hash: '#o=' + p.id };
     try { history.replaceState(history.state, '', '#o=' + p.id); } catch (e) {}
     routeTarget = p; go.removeAttribute('href');
     const c = colOf(p), hero = document.getElementById('hero'); hero.classList.remove('plan');
@@ -866,6 +867,7 @@
     { t: 'In der Nähe', p: 'Hier stehen die nächsten Objekte, mit Distanz und Richtung. Mit dem Pfeil-Knopf zeigt die App, wo du bist.', at: () => rectOf('#results'), pre: () => setResults(true) },
     { t: 'Zeitreise', p: 'Dreh am Rad und sieh, was zum Beispiel 1900 schon stand, auf Wunsch mit der alten Karte dazu.', at: () => rectOf('#wheel') },
     { t: 'Themen', p: 'Unter «Themen» findest du Sammlungen wie Bootshäuser, Bienenhäuser oder Mühlen. Tippe auf ein Thema und geh mit «Nächstes» von Objekt zu Objekt.', at: () => rectOf('#tabTours') },
+    { t: 'Entdeckt', p: 'Warst du vor Ort? Tippe im Objekt auf «Abstempeln». Unter «Entdeckt» sammelst du so Erfolge, etwa für deine erste Mühle. Alles bleibt auf deinem Gerät.', at: () => rectOf('#tabAch') },
     { t: 'Suchen', p: 'Mit der Lupe findest du Gebäude, Ensembles und Orte.', at: () => rectOf('#searchBtn') },
     { t: 'Hilfe und Quellen', p: 'Unter ? findest du, woher die Inhalte stammen, und diese Einführung.', at: () => rectOf('#helpBtn') },
     { t: 'Viel Spass beim Entdecken!', p: 'Schau dich um: Was steht denn da?', at: () => null, last: true }
@@ -969,7 +971,7 @@
     if (sheet.classList.contains('open')) { open(p.id); sheet.scrollTop = 0; }
     navUpdate();
   }
-  function navUpdate() { document.getElementById('thPos').textContent = `${tPos + 1} von ${tOrder.length}`; }
+  function navUpdate() { document.getElementById('thPos').textContent = `${tPos + 1} von ${tOrder.length}`; if (tOrder.length > 1 && tPos === tOrder.length - 1) achFlag('theme'); }
   trow.addEventListener('scroll', () => { if (tSilent) return; clearTimeout(tScrollT); tScrollT = setTimeout(() => {
     const w = trow.children[0] ? trow.children[0].offsetWidth + 10 : 1; const i = Math.round(trow.scrollLeft / w);
     if (i !== tPos) goTheme(i, true); }, 140); });
@@ -983,9 +985,136 @@
   document.getElementById('thBack').onclick = () => popOr('theme', () => endTheme(true));
   document.getElementById('thPrev').onclick = () => goTheme(tPos - 1);
   document.getElementById('thNext').onclick = () => goTheme(tPos + 1);
-  document.getElementById('tabMap').onclick = () => { if (theme) endTheme(false); else if (app.classList.contains('theme-on')) app.classList.remove('theme-on'); app.classList.remove('tab-tours'); tabs('tabMap'); list(); };
-  document.getElementById('tabTours').onclick = () => { if (theme) { endTheme(true); return; } renderThemes(); app.classList.add('tab-tours'); tabs('tabTours'); };
+  document.getElementById('tabMap').onclick = () => { app.classList.remove('tab-ach'); if (theme) endTheme(false); else if (app.classList.contains('theme-on')) app.classList.remove('theme-on'); app.classList.remove('tab-tours'); tabs('tabMap'); list(); };
+  document.getElementById('tabTours').onclick = () => { app.classList.remove('tab-ach'); if (theme) { endTheme(true); return; } renderThemes(); app.classList.add('tab-tours'); tabs('tabTours'); };
   const tabs = id => document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === id));
+  // ---------- Meine Entdeckungen: abstempeln vor Ort, Erfolge (Ueli 29.12.; alles nur im Gerät)
+  const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const lsPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const STAMP_M = 80;
+  let disc = lsGet('disc-v1') || {}, achGot = lsGet('ach-v1') || {}, aflags = lsGet('achFlags-v1') || { read: [] }, gameOff = !!lsGet('gameOff-v1'), kgsObjs = {};
+  if (!Array.isArray(aflags.read)) aflags.read = [];
+  kgsMap().then(m => { kgsObjs = m.objs; }).catch(() => {});
+  const discP = () => Object.keys(disc).map(id => byId[id] && byId[id].properties).filter(Boolean);
+  const allP = () => ALL.map(f => f.properties);
+  const tyM = rx => p => rx.test(p.typ || '');
+  const cent = p => p.bj ? Math.floor((p.bj - 1) / 100) + 1 : 0;
+  const oldest = () => allP().filter(p => p.bj).sort((x, y) => x.bj - y.bj)[0];
+  // m: welche Objekte zählen · n: wie viele nötig · x: eigene Zählung [erreicht, nötig] · txt: Text beim Freischalten
+  const ACH = [
+    { g: 'Einstieg', t: 'Erste Entdeckung', c: '1 Objekt abgestempelt', m: () => true, n: 1, txt: 'Der Anfang ist gemacht. Schau dich um, es steht noch mehr da.' },
+    { g: 'Einstieg', t: 'Spaziergänger:in', c: '10 Objekte', m: () => true, n: 10, txt: 'Zehn Bauten, zehn Geschichten.' },
+    { g: 'Einstieg', t: 'Kenner:in', c: '50 Objekte', m: () => true, n: 50, txt: 'Du siehst jetzt Dinge, an denen andere vorbeigehen.' },
+    { g: 'Einstieg', t: 'Baukultur-Profi', c: '200 Objekte', m: () => true, n: 200, txt: 'Respekt. Der Kanton ist dein Museum.' },
+    { g: 'Baugattungen', t: 'Müllergesell:in', c: '1 Mühle', m: tyM(/^Mühle/), n: 1, txt: tot => `Deine erste Mühle. Im Kanton gibt es noch ${tot - 1} weitere.` },
+    { g: 'Baugattungen', t: 'Müllermeister:in', c: '10 Mühlen', m: tyM(/^Mühle/), n: 10, txt: 'Zehn Mühlen. Jetzt hörst du das Wasser rauschen.' },
+    { g: 'Baugattungen', t: 'Kirchenmaus', c: '10 Kapellen', m: tyM(/^Kapelle/), n: 10, txt: 'Zehn Kapellen, und keine gleicht der anderen.' },
+    { g: 'Baugattungen', t: 'Brückenbauer:in', c: '5 Brücken', m: tyM(/Brücke/), n: 5, txt: 'Fünf Brücken überquert, oder wenigstens angeschaut.' },
+    { g: 'Baugattungen', t: 'Brunnenwander:in', c: '10 Brunnen', m: tyM(/Brunnen/), n: 10, txt: 'Zehn Brunnen. Durst?' },
+    { g: 'Baugattungen', t: 'Speicher voll', c: '10 Speicher', m: tyM(/speicher/i), n: 10, txt: 'Zehn Speicher. Der Vorrat ist gesichert.' },
+    { g: 'Baugattungen', t: 'Bootshaus-Kapitän:in', c: '5 Bootshäuser', m: tyM(/Bootshaus/), n: 5, txt: 'Fünf Bootshäuser. Fehlt nur noch das Boot.' },
+    { g: 'Baugattungen', t: 'Bienenfleissig', c: '3 Bienenhäuser', m: tyM(/Bienenhaus/), n: 3, txt: 'Drei Bienenhäuser. Summ.' },
+    { g: 'Baugattungen', t: 'Käsekenner:in', c: '3 Käsereien', m: tyM(/^Käserei/), n: 3, txt: 'Drei Käsereien. Der Rest ist Geschmackssache.' },
+    { g: 'Baugattungen', t: 'Frisch aus dem Ofen', c: '3 Ofenhäuser', m: tyM(/Ofenhaus/), n: 3, txt: 'Drei Ofenhäuser. Riecht es nach Brot?' },
+    { g: 'Baugattungen', t: 'Unter Strom', c: '3 Transformatorenhäuser', m: tyM(/Transformator/), n: 3, txt: 'Drei Trafohäuschen. Klein, aber mit Spannung.' },
+    { g: 'Baugattungen', t: 'Schulreise', c: '5 Schulhäuser', m: tyM(/Schulhaus/), n: 5, txt: 'Fünf Schulhäuser. Nachsitzen musst du nicht.' },
+    { g: 'Baugattungen', t: 'Grand Hotel', c: '3 Hotels', m: tyM(/^Hotel/), n: 3, txt: 'Drei Hotels. Zimmer mit Aussicht?' },
+    { g: 'Baugattungen', t: 'Schlossherr:in', c: '3 Schlösser', m: tyM(/^Schloss$/), n: 3, txt: 'Drei Schlösser. Der Hofstaat wartet.' },
+    { g: 'Baugattungen', t: 'Burgherr:in', c: '2 Burgen oder Ruinen', m: tyM(/^(Burg|Ruine)$/), n: 2, txt: 'Zwei Burgen erobert, ganz friedlich.' },
+    { g: 'Baugattungen', t: 'Grenzgänger:in', c: '5 Grenzsteine', m: tyM(/^Grenzstein/), n: 5, txt: 'Fünf Grenzsteine. Du weisst jetzt, wo es aufhört.' },
+    { g: 'Baugattungen', t: 'Am Wegrand', c: '10 Wegkreuze oder Bildstöcke', m: tyM(/Wegkreuz|Bildstock/), n: 10, txt: 'Zehn kleine Zeichen am Weg, die man leicht übersieht.' },
+    { g: 'Baugattungen', t: 'Leinen los', c: '1 Dampfschiff', m: p => !!p.ship, n: 1, txt: 'Dein erstes Dampfschiff. Die anderen liegen gleich daneben.' },
+    { g: 'Baugattungen', t: 'Kapitänspatent', c: 'alle 5 Dampfschiffe', m: p => !!p.ship, n: 5, txt: 'Die ganze Flotte. Alle an Deck!' },
+    { g: 'Zeit', t: 'Zeitreisende', c: 'Bauten aus 5 Jahrhunderten', x: () => [new Set(discP().map(cent).filter(Boolean)).size, 5], txt: 'Fünf Jahrhunderte, ohne Zeitmaschine.' },
+    { g: 'Zeit', t: 'Mittelalter', c: '1 Bau von vor 1500', m: p => p.bj && p.bj < 1500, n: 1, txt: 'Älter als die Entdeckung Amerikas.' },
+    { g: 'Zeit', t: 'Barock', c: '5 Bauten aus dem 18. Jahrhundert', m: p => p.bj >= 1700 && p.bj <= 1799, n: 5, txt: 'Fünf Bauten aus dem 18. Jahrhundert.' },
+    { g: 'Zeit', t: 'Gründerzeit', c: '10 Bauten von 1850 bis 1914', m: p => p.bj >= 1850 && p.bj <= 1914, n: 10, txt: 'Zehn Bauten aus der Zeit von Eisenbahn und Hotels.' },
+    { g: 'Zeit', t: 'Zwischen den Kriegen', c: '10 Bauten von 1919 bis 1939', m: p => p.bj >= 1919 && p.bj <= 1939, n: 10, txt: 'Zehn Bauten aus der Zwischenkriegszeit.' },
+    { g: 'Zeit', t: 'Nachkriegsmoderne', c: '10 Bauten ab 1950', m: p => p.bj >= 1950, n: 10, txt: 'Zehn jüngere Bauten. Auch sie gehören zur Baukultur.' },
+    { g: 'Zeit', t: 'Ganz alt', c: () => { const o = oldest(); return o ? `der älteste datierte Bau: ${titleOf(o)}, ${o.gem} (${o.bj})` : 'der älteste datierte Bau'; },
+      x: () => { const o = oldest(); return [o && disc[o.id] ? 1 : 0, 1]; }, near: () => oldest(), txt: 'Laut Bauinventar der älteste datierte Bau im Kanton.' },
+    { g: 'Orte', t: 'Unterwegs', c: 'Bauten in 10 Gemeinden', x: () => [new Set(discP().map(p => p.gem)).size, 10], txt: 'Zehn Gemeinden. Der Kanton wird grösser.' },
+    { g: 'Orte', t: 'Kantonskenner:in', c: 'Bauten in 30 Gemeinden', x: () => [new Set(discP().map(p => p.gem)).size, 30], txt: 'Dreissig Gemeinden. Kaum jemand kennt den Kanton so gut.' },
+    { g: 'Orte', t: 'Ensemble komplett', c: 'alle inventarisierten Bauten eines Ensembles', x: () => {
+        const by = {}; allP().forEach(p => { if (p.bagr) { const b = by[p.bagr] = by[p.bagr] || [0, 0]; b[1]++; if (disc[p.id]) b[0]++; } });
+        const best = Object.values(by).filter(b => b[0]).sort((u, v) => (v[0] / v[1]) - (u[0] / u[1]))[0]; return best ? best : [0, 1]; },
+      txt: 'Ein Ensemble ganz entdeckt: Erst zusammen ergeben sie das Bild.' },
+    { g: 'Besonderes', t: 'Nationale Bedeutung', c: '5 Bauten von nationaler Bedeutung (Bundesinventar)', m: p => !!kgsObjs[p.id], n: 5, txt: 'Fünf Kulturgüter, die der Bund zu den wichtigsten zählt.' },
+    { g: 'Besonderes', t: 'Unter Schutz', c: '10 Bauten im Kantonalen Denkmalverzeichnis', m: p => !!p.kdv, n: 10, txt: 'Zehn Bauten, die rechtlich geschützt sind.' },
+    { g: 'Verstehen', t: 'Leseratte', c: '20 Informationen bis zum Ende gelesen', x: () => [aflags.read.length, 20], txt: 'Zwanzig Mal bis zum letzten Satz.' },
+    { g: 'Verstehen', t: 'Zeitreise vor Ort', c: 'nach dem Abstempeln die Zeitreise (historische Karte) genutzt', x: () => [aflags.time ? 1 : 0, 1], txt: 'Du hast gesehen, wie es hier früher aussah.' },
+    { g: 'Verstehen', t: 'Themenwander:in', c: 'ein Thema bis zum letzten Objekt durchgegangen', x: () => [aflags.theme ? 1 : 0, 1], txt: 'Ein ganzes Thema, von Anfang bis Ende.' },
+    { g: 'Augenzwinkern', t: 'Frühaufsteher:in', c: 'ein Bau vor 7 Uhr abgestempelt', x: () => [aflags.early ? 1 : 0, 1], txt: 'Vor 7 Uhr unterwegs. Das Licht ist jetzt am schönsten.' }
+  ];
+  ACH.forEach((a, i) => { a.id = 'a' + i + '_' + a.t.replace(/[^a-z]/gi, '').slice(0, 12); });
+  const prog = a => a.x ? a.x() : [Math.min(discP().filter(a.m).length, a.n), a.n];
+  const totalOf = a => a.m ? allP().filter(a.m).length : null;
+  const txtOf = a => typeof a.txt === 'function' ? a.txt(totalOf(a)) : a.txt;
+  const condOf = a => typeof a.c === 'function' ? a.c() : a.c;
+  function achCheck() {
+    if (gameOff) return; const neu = [];
+    ACH.forEach(a => { if (achGot[a.id]) return; const [h, n] = prog(a); if (h >= n) { achGot[a.id] = Date.now(); neu.push(a.t); } });
+    if (neu.length) { lsPut('ach-v1', achGot); say((neu.length > 1 ? 'Neue Erfolge: ' : 'Neuer Erfolg: ') + neu.join(', ') + ' · unter «Entdeckt»'); }
+    if (app.classList.contains('tab-ach')) renderAch();
+  }
+  function achFlag(k) { if (aflags[k]) return; aflags[k] = 1; lsPut('achFlags-v1', aflags); achCheck(); }
+  function achYear() { const last = Math.max(0, ...Object.values(disc)); if (last && Date.now() - last < 30 * 60000) achFlag('time'); }
+  // Knopf im Objekt
+  const sb = document.getElementById('dStamp');
+  function stampBtn(p) {
+    sb.hidden = gameOff; if (gameOff) return; sb.dataset.id = p.id; sb.className = 'go share stamp';
+    if (disc[p.id]) { sb.classList.add('done'); sb.textContent = '✓ Entdeckt'; sb.title = 'Abgestempelt am ' + new Date(disc[p.id]).toLocaleDateString('de-CH'); return; }
+    const near = me && distM(me.lon, me.lat, p.lon, p.lat) <= STAMP_M;
+    sb.textContent = 'Abstempeln'; if (!near) sb.classList.add('far');
+  }
+  sb.onclick = () => {
+    const f = byId[sb.dataset.id]; if (!f || gameOff) return; const p = f.properties;
+    if (disc[p.id]) { say('Schon abgestempelt. Unter «Entdeckt» siehst du alle deine Entdeckungen.'); return; }
+    if (!me) { say('Abstempeln geht nur vor Ort. Ich suche deinen Standort …'); stampWait = p.id; locate(false); return; }
+    const d = distM(me.lon, me.lat, p.lon, p.lat);
+    if (d > STAMP_M) { say(`Abstempeln geht nur vor Ort: Du bist ${d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'} entfernt.`); stampBtn(p); return; }
+    disc[p.id] = Date.now(); lsPut('disc-v1', disc); stampBtn(p);
+    if (new Date().getHours() < 7) { aflags.early = 1; lsPut('achFlags-v1', aflags); }
+    if (year) achFlag('time');
+    achCheck();
+  };
+  // «Leseratte»: Information sichtbar bis zum Ende, mindestens 8 Sekunden nach dem Öffnen
+  let openedAt = 0;
+  const readCheck = () => { if (gameOff || !openId || Date.now() - openedAt < 8000 || aflags.read.includes(openId)) return;
+    const w = document.getElementById('dWuerd'); if (!w || /wait/.test(w.className) || !w.textContent) return;
+    const r = w.getBoundingClientRect(); if (r.bottom > 0 && r.bottom <= window.innerHeight) { aflags.read.push(openId); lsPut('achFlags-v1', aflags); achCheck(); } };
+  new MutationObserver(() => { if (sheet.classList.contains('open')) { openedAt = Date.now(); setTimeout(readCheck, 8200); } }).observe(document.getElementById('dTitle'), { childList: true, characterData: true, subtree: true });
+  sheet.addEventListener('scroll', readCheck, { passive: true });
+  // Ansicht «Entdeckt»
+  function renderAch() {
+    const ds = discP(), got = ACH.filter(a => achGot[a.id]).length;
+    document.getElementById('achStats').textContent = gameOff ? 'Erfolge und Abstempeln sind ausgeschaltet.'
+      : `${ds.length} ${ds.length === 1 ? 'Bau' : 'Bauten'} entdeckt · ${got} von ${ACH.length} Erfolgen`;
+    let g0 = '';
+    document.getElementById('achList').innerHTML = gameOff ? '' : ACH.map(a => {
+      const [h, n] = prog(a), ok = !!achGot[a.id], tot = totalOf(a), head = a.g !== g0 ? `<div class="ach-g">${esc(a.g)}</div>` : ''; g0 = a.g;
+      const canNext = !ok && (a.m || a.near);
+      return head + `<div class="achc${ok ? ' got' : ''}"><span class="ai">${ok ? '✓' : '🔒'}</span><div class="at"><b>${esc(a.t)}</b><div class="ac">${esc(condOf(a))}</div>`
+        + (ok ? `<div class="atx">${esc(txtOf(a))}</div>` : `<div class="bar"><i style="width:${Math.min(100, Math.round(100 * h / n))}%"></i></div>`)
+        + `<div class="an"><span>${ok ? 'erreicht am ' + new Date(achGot[a.id]).toLocaleDateString('de-CH') : h + ' von ' + n}${tot !== null ? ' · ' + tot.toLocaleString('de-CH') + ' im Kanton' : ''}</span>`
+        + (canNext ? `<button type="button" class="next" data-a="${a.id}">Nächstes zeigen ›</button>` : '') + '</div></div></div>';
+    }).join('');
+    const seen = ds.sort((x, y) => disc[y.id] - disc[x.id]);
+    document.getElementById('achSeenH').hidden = gameOff || !seen.length;
+    document.getElementById('achSeen').innerHTML = gameOff ? '' : seen.map(card).join('');
+    document.getElementById('achOff').textContent = gameOff ? 'Erfolge und Abstempeln einschalten' : 'Erfolge und Abstempeln ausschalten';
+  }
+  const showObj = p => { document.getElementById('tabMap').click(); map.flyTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 16.5), duration: 1000 }); open(p.id); };
+  document.getElementById('achList').addEventListener('click', e => {
+    const b = e.target.closest('.next'); if (!b) return; const a = ACH.find(x => x.id === b.dataset.a); if (!a) return;
+    let p = a.near ? a.near() : null;
+    if (!p) { const c = map.getCenter(), from = me || { lon: c.lng, lat: c.lat };
+      p = allP().filter(a.m).filter(q => !disc[q.id]).sort((u, v) => distM(from.lon, from.lat, u.lon, u.lat) - distM(from.lon, from.lat, v.lon, v.lat))[0]; }
+    if (p) showObj(p); else say('Nichts gefunden.');
+  });
+  document.getElementById('achSeen').addEventListener('click', e => { const c = e.target.closest('.card'); if (c && byId[c.dataset.id]) showObj(byId[c.dataset.id].properties); });
+  document.getElementById('achOff').onclick = () => { gameOff = !gameOff; lsPut('gameOff-v1', gameOff); renderAch(); };
+  document.getElementById('tabAch').onclick = () => { if (theme) endTheme(false); app.classList.remove('tab-tours', 'theme-on'); app.classList.add('tab-ach'); tabs('tabAch'); renderAch(); document.getElementById('ach').scrollTop = 0; };
 
   // ---------- Suche
   const q = document.getElementById('q'), hits = document.getElementById('hits');
