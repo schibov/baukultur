@@ -988,6 +988,43 @@
   document.getElementById('tabMap').onclick = () => { app.classList.remove('tab-ach'); if (theme) endTheme(false); else if (app.classList.contains('theme-on')) app.classList.remove('theme-on'); app.classList.remove('tab-tours'); tabs('tabMap'); list(); };
   document.getElementById('tabTours').onclick = () => { app.classList.remove('tab-ach'); if (theme) { endTheme(true); return; } renderThemes(); app.classList.add('tab-tours'); tabs('tabTours'); };
   const tabs = id => document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === id));
+
+  // ---------- Easter Egg: «Pilatusdrache» in der Suche → Drache fliegt vom Pilatus davon (Sage vom Drachen am Pilatus)
+  const DRAGON_SVG = `<svg viewBox="0 0 160 110" width="160" height="110" aria-hidden="true">
+    <g class="dw dw-back"><path d="M78 46 C70 20 52 8 30 6 C42 16 46 24 44 32 C36 26 28 26 20 30 C32 34 38 40 40 48 Z" fill="#1E5E3E"/></g>
+    <path d="M30 62 C18 66 10 76 4 90 C14 84 20 80 26 80 C22 86 22 92 24 98 C30 86 36 76 46 70 Z" fill="#2E7D4F"/>
+    <path d="M40 66 C46 52 66 44 90 46 C108 47 120 52 128 46 C132 43 136 40 142 41 C150 42 156 48 154 54 C152 60 146 60 140 58 C132 56 126 62 116 66 C100 74 76 80 58 78 C48 77 40 74 40 66 Z" fill="#2E7D4F"/>
+    <path d="M60 70 C76 72 96 68 112 62" stroke="#F2B544" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M142 41 L146 32 L149 42 Z M134 43 L136 34 L141 42 Z" fill="#1E5E3E"/>
+    <circle cx="147" cy="47" r="2.4" fill="#111"/>
+    <path d="M70 76 L66 90 M98 72 L96 86" stroke="#1E5E3E" stroke-width="5" stroke-linecap="round"/>
+    <g class="dw dw-front"><path d="M92 48 C92 18 110 2 136 0 C124 12 120 20 124 28 C130 22 140 22 150 26 C138 30 130 36 126 46 Z" fill="#3FA066"/></g>
+  </svg>`;
+  let eggBusy = false;
+  function pilatusDrache() {
+    if (eggBusy) return; eggBusy = true;
+    const PIL = [8.2532, 46.9786]; // Pilatus Kulm
+    if (document.getElementById('sheet').classList.contains('open')) document.getElementById('close').click();
+    document.getElementById('tabMap').click();
+    const go = () => {
+      let x = innerWidth * 0.45, y = innerHeight * 0.55;
+      try { const pt = map.project(PIL); if (pt.x > 0 && pt.x < innerWidth && pt.y > 0 && pt.y < innerHeight) { x = pt.x; y = pt.y; } } catch (e) {}
+      const puff = document.createElement('div'); puff.className = 'egg-puff'; puff.style.left = x + 'px'; puff.style.top = y + 'px'; app.appendChild(puff);
+      const d = document.createElement('div'); d.className = 'egg-dragon'; d.innerHTML = DRAGON_SVG; d.style.left = (x - 40) + 'px'; d.style.top = (y - 70) + 'px'; app.appendChild(d);
+      const dx = innerWidth - x + 220, dy = -(y + 260);
+      const anim = d.animate([
+        { transform: 'translate(0,0) scale(.35) rotate(0deg)', opacity: 0 },
+        { transform: 'translate(10px,-20px) scale(.6) rotate(-6deg)', opacity: 1, offset: .15 },
+        { transform: `translate(${dx * .35}px,${dy * .25}px) scale(1) rotate(-10deg)`, offset: .45 },
+        { transform: `translate(${dx * .65}px,${dy * .45}px) scale(1.25) rotate(4deg)`, offset: .7 },
+        { transform: `translate(${dx}px,${dy}px) scale(1.6) rotate(-14deg)`, opacity: 1 }
+      ], { duration: 4200, easing: 'ease-in' });
+      anim.onfinish = () => { d.remove(); puff.remove(); eggBusy = false; };
+      setTimeout(() => say('Der Pilatusdrache ist ausgeflogen. Laut Sage hausten am Pilatus Drachen.'), 900);
+    };
+    try { map.flyTo({ center: [8.27, 46.995], zoom: 11.2, duration: 1600 }); map.once('moveend', () => setTimeout(go, 150)); setTimeout(() => { if (!document.querySelector('.egg-dragon') && eggBusy) go(); }, 2400); }
+    catch (e) { go(); }
+  }
   // ---------- Meine Entdeckungen: abstempeln vor Ort, Erfolge (Ueli 29.12.; alles nur im Gerät)
   const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const lsPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -1139,6 +1176,7 @@
   let PL = [];
   q.addEventListener('input', () => {
     const s = q.value.trim().toLowerCase();
+    if (s.replace(/[^a-zäöü]/g, '') === 'pilatusdrache') { hits.hidden = true; placeReq++; q.value = ''; q.blur(); pilatusDrache(); return; } // Easter Egg (Ueli 29.12.)
     if (s.length < 2) { hits.hidden = true; return; }
     const my = ++placeReq;
     fetchPlaces(s).then(pl => { if (my !== placeReq || hits.hidden) return; PL = pl; render(s); });
