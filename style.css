@@ -406,3 +406,9 @@ button{font:inherit;color:inherit}
 @keyframes eggFlap{from{transform:scaleY(1)}to{transform:scaleY(-.35)}}
 .egg-puff{position:absolute;z-index:59;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:radial-gradient(circle,#FFD27A 0,#FF6B1A 55%,rgba(255,107,26,0) 70%);pointer-events:none;animation:eggPuff 1.1s ease-out forwards}
 @keyframes eggPuff{0%{transform:scale(.2);opacity:1}60%{opacity:.9}100%{transform:scale(7);opacity:0}}
+
+/* Dampfschiffe: ein Symbol, eine Karte mit fünf Registern */
+.shiptabs{display:flex;gap:6px;overflow-x:auto;margin:12px -2px 0;padding:2px;scrollbar-width:none}
+.shiptabs::-webkit-scrollbar{display:none}
+.shiptabs button{flex:0 0 auto;border:1.5px solid rgba(11,30,91,.25);background:#fff;color:#0B1E5B;border-radius:999px;padding:7px 11px;font:600 13px/1 inherit;font-family:inherit;cursor:pointer}
+.shiptabs button[aria-selected="true"]{background:#0B1E5B;border-color:#0B1E5B;color:#fff}

@@ -153,7 +153,8 @@
       ALL = obj.features.filter(f => f.properties.bew >= 2 || f.properties.kdv);
       DOC = obj.features.filter(f => f.properties.bew === 1 && !f.properties.kdv); // «Dokumentation»: nicht im Kartendienst des Kantons, daher kein Infotext → nicht gezeigt
       DOC.filter(f => WP_EXTRA[f.properties.id]).forEach(f => { Object.assign(f.properties, WP_EXTRA[f.properties.id]); ALL.push(f); }); // «Dokumentation» mit Wikipedia-Artikel
-      SHIPS.forEach((sh, i) => ALL.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [sh.lon, sh.lat] }, properties: { id: 'KGS-' + sh.kgs, name: sh.name, typ: 'Dampfschiff', kat: 'Schiff', bew: 0, kdv: 0, gem: 'Luzern', plz: '6005 Luzern', bj: sh.bj || null, lon: sh.lon, lat: sh.lat, wp: sh.wp, wimg: sh.img, kgs: sh.kgs, ship: 1 } }));
+      SHIPS.forEach((sh, i) => ALL.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [sh.lon, sh.lat] }, properties: { id: 'KGS-' + sh.kgs, name: sh.name, typ: 'Dampfschiff', kat: 'Schiff', bew: 0, kdv: 0, gem: 'Luzern', plz: '6005 Luzern', bj: sh.bj || null, lon: sh.lon, lat: sh.lat, wp: sh.wp, wimg: sh.img, kgs: sh.kgs, ship: 1, hid: 1 } }));
+      FLEET.forEach(([where, lon, lat], i) => ALL.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { id: 'FLOTTE-' + (i + 1), name: 'Historische Dampfschiffe', typ: 'Fünf Dampfschiffe der SGV', kat: 'Schiff', bew: 0, kdv: 0, gem: 'Luzern', bj: 1902, lon, lat, where, fleet: 1 } }));
       [...ALL, ...DOC].forEach(f => { const p = f.properties; p.g = f.geometry.type; p.kind = kind(p.kat); p.band = band(p); byId[p.id] = f; });
       bg.features.forEach(f => { const g = f.properties; g.name = String(g.name || '').replace(/^\[[^\]]*\]\s*/, ''); BAGR[g.id] = g.name;
         const cs = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flat(3);
@@ -228,7 +229,7 @@
   function applyFilter() {
     const sel = [];
     ALL.forEach(f => {
-      const p = f.properties; if (!passes(p)) return;
+      const p = f.properties; if (p.hid || !passes(p)) return;
       const ex = existed(p); if (!ex) return;
       p.u = ex === 1 ? 1 : 0; p.c = colOf(p); p.ic = `pin|${p.c}|${p.kind}`; p.sk = (p.u ? 10 : 0) - (p.bew || 0) - (p.kdv ? 1 : 0);
       sel.push(f);
@@ -307,7 +308,7 @@
     return `<button type="button" class="card" data-id="${esc(p.id)}"><div class="th${LIGHT.has(c) ? ' lt' : ''}" style="background:${c}">${ICON[p.kind]}<img loading="lazy" decoding="async" alt="" onload="this.classList.add('ok')" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(p.id.toUpperCase())}" onerror="if(!this.dataset.r){this.dataset.r=1;var s=this.src;setTimeout(()=>{this.src=s+'&r=1'},900)}else this.remove()"></div>
       <div class="meta">${esc(p.typ || p.kat || '')}</div><h4>${esc(titleOf(p))}</h4><p>${dd ? `<span class="dist"><i class="dir" data-b="${dd.b.toFixed(0)}" title="${DIRS[Math.round(dd.b / 45) % 8]}"></i>${fmtM(dd.d)}</span>` : esc(yearTxt(p) || p.gem)}</p></button>`;
   };
-  const shown = p => passes(p) && existed(p);
+  const shown = p => !p.hid && passes(p) && existed(p);
   // «In der Nähe»: die 10 nächsten Objekte (zum Standort, sonst zur Kartenmitte) – unabhängig vom Bildausschnitt
   const NEAR_N = 10; // die 10 nächsten Objekte, ohne Distanzgrenze (Ueli 28.12.)
   let me = null, heading = null, stampWait = null;
@@ -321,7 +322,7 @@
     document.querySelector('#resultsHead h2').textContent = theme ? 'Weitere ' + theme.title : me ? 'In deiner Nähe' : 'In der Nähe';
     if (!me && !theme && map.getZoom() < 13.5) { count.textContent = '–'; row.innerHTML = '<div class="empty">Näher heranzoomen oder Standort einschalten.</div>'; return; }
     const near = [];
-    ALL.forEach(f => { const p = f.properties; if (!shown(p)) return; const d = distM(o.lon, o.lat, p.lon, p.lat); near.push([d, p]); });
+    ALL.forEach(f => { const p = f.properties; if (!shown(p) || p.fleet) return; const d = distM(o.lon, o.lat, p.lon, p.lat); near.push([d, p]); });
     near.sort((x, y) => x[0] - y[0]);
     const top = near.slice(0, NEAR_N);
     row.innerHTML = top.length ? top.map(([d, p]) => card(p, me ? { d, b: bearing(o.lon, o.lat, p.lon, p.lat) } : null)).join('')
@@ -507,7 +508,7 @@
   function loadWiki(p) {
     const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc'), tag = document.getElementById('heroTag');
     document.querySelector('.clabel').textContent = 'Aus Wikipedia';
-    if (p.ship) document.getElementById('dSub').textContent = 'Winterliegeplatz Werft SGV, Luzern · im Sommer auf dem See unterwegs';
+    if (p.ship) document.getElementById('dSub').textContent = 'Eines von fünf historischen Dampfschiffen der SGV, unterwegs auf dem Vierwaldstättersee';
     w.className = 'wait sk'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
     fetch('https://de.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(p.wp.replace(/ /g, '_'))).then(r => r.json()).then(d => {
       if (openId !== p.id) return;
@@ -585,7 +586,11 @@
   const SHIPS = [['3721', 'Dampfschiff Gallia', 'Gallia (Schiff, 1913)', 'DS GALLIA 007p.jpg', 1913], ['3722', 'Dampfschiff Schiller', 'Schiller (Schiff, 1906)', 'Schiller1.jpg', 1906],
     ['3723', 'Dampfschiff Stadt Luzern', 'Stadt Luzern (Schiff, 1928)', 'Stadtluzern1.jpg', 1928], ['3724', 'Dampfschiff Unterwalden', 'Unterwalden (Schiff, 1902)', 'Unterwalden 2011 6.jpg', 1902],
     ['3725', 'Dampfschiff Uri', 'Uri (Schiff)', 'Dampfschiff Uri in Luzern.JPG', null]]
-    .map(([kgs, name, wp, img, bj], i) => ({ kgs, name, wp, img, bj, lon: 8.316422 + (i - 2) * 0.000184, lat: 47.048471 + (i - 2) * 0.000126 }));
+    .map(([kgs, name, wp, img, bj], i) => ({ kgs, name, wp, img, bj, lon: 8.316422, lat: 47.048471 })); // Standard: Werft SGV; beim Antippen eines Schiffssymbols dessen Ort
+  // Ein Schiffssymbol an mehreren Orten, alle öffnen dieselbe Karte mit den fünf Schiffen (Ueli 30.12.). Lage der Stege: BAV-Haltestellen (geo.admin.ch)
+  const FLEET = [['Steg Verkehrshaus-Lido', 8.33488, 47.05095], ['Landungsbrücke 1, Bahnhofquai', 8.31085, 47.05125], ['Werft SGV', 8.316422, 47.048471], ['Seebecken', 8.3245, 47.0468],
+    ['Weggis', 8.43322, 47.03128], ['Vitznau', 8.48238, 47.00922], ['Hertenstein', 8.40345, 47.02676], ['Greppen', 8.42684, 47.05605], ['Meggenhorn', 8.35424, 47.03358], ['Kastanienbaum', 8.34105, 47.00795]];
+  let lastShip = 'KGS-3721';
   const KGS_SPECIAL = [ // Sonderfälle, einzeln entschieden (Ueli 28./29.12.)
     { kgs: '3855', objs: ['F2733142-8764-4908-9A2B-1C7931A4F5BA', '91A8DD8E-F1BD-4FA6-B23B-D4AF4C9F2252'], grp: '5CE8F27B-AEB4-4034-A28B-B992037165AF' }, // Kloster St. Urban: auch bei der Klosterkirche (Chor, Schiff)
     { kgs: '3729', objs: ['AC3D2C28-67AA-4783-BB0D-5FB5A57701EC'] } // Wasserturm: im KGS zusammen mit der Kapellbrücke
@@ -750,7 +755,11 @@
   }
   document.getElementById('dBagr').addEventListener('click', () => { const gid = document.getElementById('dBagr').dataset.gid; if (gid) openGroup(gid); });
   function open(id) {
-    const f = byId[id]; if (!f) return; const p = f.properties; openId = id; mark(p);
+    let f = byId[id]; if (!f) return;
+    if (f.properties.fleet) { const q = f.properties; SHIPS.forEach(sh => { const sp = byId['KGS-' + sh.kgs].properties; sp.lon = q.lon; sp.lat = q.lat; }); id = lastShip; f = byId[id]; }
+    const p = f.properties; openId = id; mark(p);
+    const st = document.getElementById('dShips'); st.hidden = !p.ship;
+    if (p.ship) { lastShip = id; st.innerHTML = SHIPS.map(sh => `<button type="button" role="tab" data-id="KGS-${sh.kgs}" aria-selected="${'KGS-' + sh.kgs === id}">${esc(sh.name.replace('Dampfschiff ', ''))}</button>`).join(''); }
     const go = document.getElementById('dGo'); go.hidden = false; document.getElementById('dShare').hidden = false; stampBtn(p); shareTarget = { title: titleOf(p), hash: '#o=' + p.id };
     try { history.replaceState(history.state, '', '#o=' + p.id); } catch (e) {}
     routeTarget = p; go.removeAttribute('href');
@@ -774,16 +783,17 @@
     const bg = document.getElementById('dBagr');
     if (p.bagr && BAGR[p.bagr]) { bg.hidden = false; bg.dataset.gid = p.bagr;
       bg.innerHTML = `<span class="bg-k">Gehört zum Ensemble</span><b>${esc(BAGR[p.bagr])}</b><span class="bg-go">›</span>`; } else { bg.hidden = true; bg.dataset.gid = ''; }
-    if (p.wp) document.getElementById('dSrc').innerHTML = (p.ship ? `<b>Objekt:</b> Kulturgüterschutz-Inventar des Bundes (KGS-Nr. ${esc(p.kgs)}). Standort ungefähr: Winterliegeplatz bei der Werft der SGV; im Sommer auf dem See unterwegs.<br>`
+    if (p.wp) document.getElementById('dSrc').innerHTML = (p.ship ? `<b>Objekt:</b> Kulturgüterschutz-Inventar des Bundes (KGS-Nr. ${esc(p.kgs)}). Die Schiffe sind unterwegs. Die Karte zeigt sie an einigen Stegen, bei der Werft und auf dem See, nicht ihren aktuellen Standort.<br>`
         : `<b>Objekt:</b> Bauinventar Kanton Luzern, Einstufung «dokumentiert». Die Denkmalpflege hat dazu keine Information veröffentlicht.<br>`)
       + '<b>Text:</b> Einleitung des Wikipedia-Artikels, wörtlich (Lizenz CC BY-SA 4.0). Zuordnung von Hand geprüft.<br><b>Foto:</b> Wikimedia Commons (Urheber und Lizenz beim Foto).';
     else document.getElementById('dSrc').innerHTML = `<b>Einstufung im Bauinventar:</b> ${esc(BEW[p.bew])}${p.kdv ? ', eingetragen im Kantonalen Denkmalverzeichnis (rechtlich geschützt)' : ''}.<br>` + '<b>Text, Foto, Baujahr, Epoche:</b> Denkmalpflege Kanton Luzern (Webkarte Kulturgüter, Geoportal).<br><b>Objekte und Bewertung:</b> Bauinventar und Kantonales Denkmalverzeichnis (Geodatenshop, «Open-By»).<br><b>Mehr erfahren:</b> nur bei Bauten, die die App dem Kulturgüterschutz-Inventar des Bundes (KGS) zuordnen kann (höchstens 60 m entfernt und gleiche Adresse oder gleicher Name; einzelne Sonderfälle von Hand). Über die KGS-Nummer findet Wikidata den Wikipedia-Artikel, den HLS-Artikel und beteiligte Personen. Von Wikipedia zeigt die App die Einleitung wörtlich (CC BY-SA); KGS und HLS nur als Link.<br>Baujahre bei unsicherer Datierung gerundet (z. B. 1500 = «wohl 16. Jh.»). '
       + 'Mehr in der <a href="https://map.geo.lu.ch/kulturgueter/denkmaeler" target="_blank" rel="noopener">Karte des Kantons</a>.';
     const dd = g => (g.properties.lon - p.lon) ** 2 + ((g.properties.lat - p.lat) * 1.5) ** 2;
-    const near = ALL.filter(g => g !== f && shown(g.properties)).sort((a, z) => dd(a) - dd(z)).slice(0, 8);
+    const near = ALL.filter(g => g !== f && shown(g.properties) && !g.properties.fleet).sort((a, z) => dd(a) - dd(z)).slice(0, 8);
     document.getElementById('dNear').innerHTML = near.map(g => card(g.properties)).join('');
     sheet.scrollTop = 0; sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); pushLayer('sheet');
   }
+  document.getElementById('dShips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) open(b.dataset.id); });
   document.getElementById('dNear').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) open(c.dataset.id); });
   const closeSheet = () => { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); sheet.style.transform = ''; try { history.replaceState(history.state, '', location.pathname); } catch (e) {} };
   // Route: Auswahl der Karten-App (Web kann installierte Apps nicht erkennen; Links öffnen die App, falls installiert)
@@ -1184,7 +1194,7 @@
   });
   function render(s) {
     const rank = f => { const n = (f.properties.name || '').toLowerCase(); return n === s ? 0 : n.startsWith(s) ? 1 : new RegExp('\\b' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(n) ? 2 : n.includes(s) ? 3 : 4; };
-    const r = ALL.filter(f => [f.properties.name, f.properties.typ, f.properties.adr, f.properties.gbez].join(' ').toLowerCase().includes(s))
+    const r = ALL.filter(f => !f.properties.fleet && [f.properties.name, f.properties.typ, f.properties.adr, f.properties.gbez].join(' ').toLowerCase().includes(s))
       .sort((x, y) => rank(x) - rank(y) || (y.properties.bew - x.properties.bew)).slice(0, 12);
     const rg = GRP.filter(f => f.properties.name.toLowerCase().includes(s)).sort((x, y) => rank(x) - rank(y)).slice(0, 4);
     const rn = n => { n = n.toLowerCase(); return n === s ? 0 : n.startsWith(s) ? 1 : new RegExp('\\b' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(n) ? 2 : n.includes(s) ? 3 : 4; };
