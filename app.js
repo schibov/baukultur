@@ -1213,6 +1213,10 @@
   hits.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pl !== undefined) { const p = PL[+b.dataset.pl]; hits.hidden = true; q.value = ''; q.blur(); setSearch(false);
+      if (p.kind === 'Gemeinde') { // Gemeinde: zum Dorfkern (Mitte ihrer Objekte), nicht zur ganzen Gemeindefläche mit See und Berg (Ueli 30.12.)
+        const nm = p.name.replace(/\s*\(LU\)$/, ''), os = ALL.filter(f => !f.properties.fleet && !f.properties.hid && (f.properties.gem || '').replace(/\s*\(LU\)$/, '') === nm).map(f => f.properties);
+        if (os.length) { const med = a => { const v = a.slice().sort((x, y) => x - y); return v[v.length >> 1]; };
+          map.flyTo({ center: [med(os.map(o => o.lon)), med(os.map(o => o.lat))], zoom: 15.5, duration: 1400 }); return; } }
       if (p.box) map.fitBounds(p.box, { padding: 40, duration: 1400, maxZoom: 15.5 }); else map.flyTo({ center: [p.lon, p.lat], zoom: 15.5, duration: 1400 }); return; }
     if (b.dataset.gid) { const g = grpById[b.dataset.gid].properties; hits.hidden = true; q.value = ''; q.blur(); setSearch(false);
       map.flyTo({ center: [g.lon, g.lat], zoom: 16, duration: 1400 }); map.once('moveend', () => openGroup(g.id)); return; }
