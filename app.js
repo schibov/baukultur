@@ -1210,13 +1210,22 @@
     hits.innerHTML = items.length ? items.slice(0, 16).map(x => x.h).join('') : '<div class="empty" style="padding:12px 14px">Nichts gefunden.</div>';
     hits.hidden = false;
   }
+  // Gemeinde in der Suche → Dorfkern statt ganze Gemeindefläche (Ueli 30.12.):
+  // 1. Luzern: Altstadt. 2. genau eine (heutige) Pfarrkirche: dort. 3. sonst dichtester Kern (meiste Bauten im Umkreis von 300 m).
+  const GEM_CORE = { 'Luzern': [8.3065, 47.0518] };
+  function gemCore(name) {
+    const nm = name.replace(/\s*\(LU\)$/, ''); if (GEM_CORE[nm]) return GEM_CORE[nm];
+    const os = ALL.map(f => f.properties).filter(o => !o.fleet && !o.hid && (o.gem || '').replace(/\s*\(LU\)$/, '') === nm); if (!os.length) return null;
+    const pk = os.filter(o => /pfarrkirche/i.test((o.name || '') + ' ' + (o.typ || '')) && !/\b(kloster|ehem|alte)\b/i.test(o.name || ''));
+    if (pk.length === 1) return [pk[0].lon, pk[0].lat];
+    let best = null, bn = -1; os.forEach(o => { const n = os.filter(x => distM(o.lon, o.lat, x.lon, x.lat) <= 300).length; if (n > bn) { bn = n; best = o; } });
+    const nb = os.filter(x => distM(best.lon, best.lat, x.lon, x.lat) <= 300);
+    return [nb.reduce((t, x) => t + x.lon, 0) / nb.length, nb.reduce((t, x) => t + x.lat, 0) / nb.length];
+  }
   hits.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pl !== undefined) { const p = PL[+b.dataset.pl]; hits.hidden = true; q.value = ''; q.blur(); setSearch(false);
-      if (p.kind === 'Gemeinde') { // Gemeinde: zum Dorfkern (Mitte ihrer Objekte), nicht zur ganzen Gemeindefläche mit See und Berg (Ueli 30.12.)
-        const nm = p.name.replace(/\s*\(LU\)$/, ''), os = ALL.filter(f => !f.properties.fleet && !f.properties.hid && (f.properties.gem || '').replace(/\s*\(LU\)$/, '') === nm).map(f => f.properties);
-        if (os.length) { const med = a => { const v = a.slice().sort((x, y) => x - y); return v[v.length >> 1]; };
-          map.flyTo({ center: [med(os.map(o => o.lon)), med(os.map(o => o.lat))], zoom: 15.5, duration: 1400 }); return; } }
+      if (p.kind === 'Gemeinde') { const c = gemCore(p.name); if (c) { map.flyTo({ center: c, zoom: 15.5, duration: 1400 }); return; } }
       if (p.box) map.fitBounds(p.box, { padding: 40, duration: 1400, maxZoom: 15.5 }); else map.flyTo({ center: [p.lon, p.lat], zoom: 15.5, duration: 1400 }); return; }
     if (b.dataset.gid) { const g = grpById[b.dataset.gid].properties; hits.hidden = true; q.value = ''; q.blur(); setSearch(false);
       map.flyTo({ center: [g.lon, g.lat], zoom: 16, duration: 1400 }); map.once('moveend', () => openGroup(g.id)); return; }
