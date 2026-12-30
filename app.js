@@ -1043,32 +1043,32 @@
     { g: 'Einstieg', t: 'Spaziergänger:in', c: '10 Objekte', m: () => true, n: 10, txt: 'Zehn Bauten, zehn Geschichten.' },
     { g: 'Einstieg', t: 'Kenner:in', c: '50 Objekte', m: () => true, n: 50, txt: 'Du siehst jetzt Dinge, an denen andere vorbeigehen.' },
     { g: 'Einstieg', t: 'Baukultur-Profi', c: '200 Objekte', m: () => true, n: 200, txt: 'Respekt. Der Kanton ist dein Museum.' },
-    { g: 'Baugattungen', t: 'Müllergesell:in', c: '1 Mühle', m: tyM(/^Mühle/), n: 1, txt: tot => `Deine erste Mühle. Im Kanton gibt es noch ${tot - 1} weitere.` },
-    { g: 'Baugattungen', t: 'Müllermeister:in', c: '10 Mühlen', m: tyM(/^Mühle/), n: 10, txt: 'Zehn Mühlen. Jetzt hörst du das Wasser rauschen.' },
-    { g: 'Baugattungen', t: 'Kirchenmaus', c: '10 Kapellen', m: tyM(/^Kapelle/), n: 10, txt: 'Zehn Kapellen, und keine gleicht der anderen.' },
-    { g: 'Baugattungen', t: 'Brückenbauer:in', c: '5 Brücken', m: tyM(/Brücke/), n: 5, txt: 'Fünf Brücken überquert, oder wenigstens angeschaut.' },
-    { g: 'Baugattungen', t: 'Brunnenwander:in', c: '10 Brunnen', m: tyM(/Brunnen/), n: 10, txt: 'Zehn Brunnen. Durst?' },
-    { g: 'Baugattungen', t: 'Speicher voll', c: '10 Speicher', m: tyM(/speicher/i), n: 10, txt: 'Zehn Speicher. Der Vorrat ist gesichert.' },
-    { g: 'Baugattungen', t: 'Bootshaus-Kapitän:in', c: '5 Bootshäuser', m: tyM(/Bootshaus/), n: 5, txt: 'Fünf Bootshäuser. Fehlt nur noch das Boot.' },
-    { g: 'Baugattungen', t: 'Bienenfleissig', c: '3 Bienenhäuser', m: tyM(/Bienenhaus/), n: 3, txt: 'Drei Bienenhäuser. Summ.' },
-    { g: 'Baugattungen', t: 'Käsekenner:in', c: '3 Käsereien', m: tyM(/^Käserei/), n: 3, txt: 'Drei Käsereien. Der Rest ist Geschmackssache.' },
-    { g: 'Baugattungen', t: 'Frisch aus dem Ofen', c: '3 Ofenhäuser', m: tyM(/Ofenhaus/), n: 3, txt: 'Drei Ofenhäuser. Riecht es nach Brot?' },
-    { g: 'Baugattungen', t: 'Unter Strom', c: '3 Transformatorenhäuser', m: tyM(/Transformator/), n: 3, txt: 'Drei Trafohäuschen. Klein, aber mit Spannung.' },
-    { g: 'Baugattungen', t: 'Schulreise', c: '5 Schulhäuser', m: tyM(/Schulhaus/), n: 5, txt: 'Fünf Schulhäuser. Nachsitzen musst du nicht.' },
-    { g: 'Baugattungen', t: 'Grand Hotel', c: '3 Hotels', m: tyM(/^Hotel/), n: 3, txt: 'Drei Hotels. Zimmer mit Aussicht?' },
-    { g: 'Baugattungen', t: 'Schlossherr:in', c: '3 Schlösser', m: tyM(/^Schloss$/), n: 3, txt: 'Drei Schlösser. Der Hofstaat wartet.' },
-    { g: 'Baugattungen', t: 'Burgherr:in', c: '2 Burgen oder Ruinen', m: tyM(/^(Burg|Ruine)$/), n: 2, txt: 'Zwei Burgen erobert, ganz friedlich.' },
-    { g: 'Baugattungen', t: 'Grenzgänger:in', c: '5 Grenzsteine', m: tyM(/^Grenzstein/), n: 5, txt: 'Fünf Grenzsteine. Du weisst jetzt, wo es aufhört.' },
-    { g: 'Baugattungen', t: 'Am Wegrand', c: '10 Wegkreuze oder Bildstöcke', m: tyM(/Wegkreuz|Bildstock/), n: 10, txt: 'Zehn kleine Zeichen am Weg, die man leicht übersieht.' },
-    { g: 'Baugattungen', t: 'Leinen los', c: '1 Dampfschiff (geht ohne Standort, die Schiffe sind unterwegs)', m: p => !!p.ship, n: 1, txt: 'Dein erstes Dampfschiff. Vier weitere sind auf dem See unterwegs.' },
-    { g: 'Baugattungen', t: 'Kapitänspatent', c: 'alle 5 Dampfschiffe (ohne Standort)', m: p => !!p.ship, n: 5, txt: 'Die ganze Flotte. Alle an Deck!' },
+    { g: 'Baugattungen', t: 'Müllergesell:in', nx: 'Nächste Mühle zeigen', c: '1 Mühle', m: tyM(/^Mühle/), n: 1, txt: tot => `Deine erste Mühle. Im Kanton gibt es noch ${tot - 1} weitere.` },
+    { g: 'Baugattungen', t: 'Müllermeister:in', nx: 'Nächste Mühle zeigen', c: '10 Mühlen', m: tyM(/^Mühle/), n: 10, txt: 'Zehn Mühlen. Jetzt hörst du das Wasser rauschen.' },
+    { g: 'Baugattungen', t: 'Kirchenmaus', nx: 'Nächste Kapelle zeigen', c: '10 Kapellen', m: tyM(/^Kapelle/), n: 10, txt: 'Zehn Kapellen, und keine gleicht der anderen.' },
+    { g: 'Baugattungen', t: 'Brückenbauer:in', nx: 'Nächste Brücke zeigen', c: '5 Brücken', m: tyM(/Brücke/), n: 5, txt: 'Fünf Brücken überquert, oder wenigstens angeschaut.' },
+    { g: 'Baugattungen', t: 'Brunnenwander:in', nx: 'Nächsten Brunnen zeigen', c: '10 Brunnen', m: tyM(/Brunnen/), n: 10, txt: 'Zehn Brunnen. Durst?' },
+    { g: 'Baugattungen', t: 'Speicher voll', nx: 'Nächsten Speicher zeigen', c: '10 Speicher', m: tyM(/speicher/i), n: 10, txt: 'Zehn Speicher. Der Vorrat ist gesichert.' },
+    { g: 'Baugattungen', t: 'Bootshaus-Kapitän:in', nx: 'Nächstes Bootshaus zeigen', c: '5 Bootshäuser', m: tyM(/Bootshaus/), n: 5, txt: 'Fünf Bootshäuser. Fehlt nur noch das Boot.' },
+    { g: 'Baugattungen', t: 'Bienenfleissig', nx: 'Nächstes Bienenhaus zeigen', c: '3 Bienenhäuser', m: tyM(/Bienenhaus/), n: 3, txt: 'Drei Bienenhäuser. Summ.' },
+    { g: 'Baugattungen', t: 'Käsekenner:in', nx: 'Nächste Käserei zeigen', c: '3 Käsereien', m: tyM(/^Käserei/), n: 3, txt: 'Drei Käsereien. Der Rest ist Geschmackssache.' },
+    { g: 'Baugattungen', t: 'Frisch aus dem Ofen', nx: 'Nächstes Ofenhaus zeigen', c: '3 Ofenhäuser', m: tyM(/Ofenhaus/), n: 3, txt: 'Drei Ofenhäuser. Riecht es nach Brot?' },
+    { g: 'Baugattungen', t: 'Unter Strom', nx: 'Nächstes Trafohäuschen zeigen', c: '3 Transformatorenhäuser', m: tyM(/Transformator/), n: 3, txt: 'Drei Trafohäuschen. Klein, aber mit Spannung.' },
+    { g: 'Baugattungen', t: 'Schulreise', nx: 'Nächstes Schulhaus zeigen', c: '5 Schulhäuser', m: tyM(/Schulhaus/), n: 5, txt: 'Fünf Schulhäuser. Nachsitzen musst du nicht.' },
+    { g: 'Baugattungen', t: 'Grand Hotel', nx: 'Nächstes Hotel zeigen', c: '3 Hotels', m: tyM(/^Hotel/), n: 3, txt: 'Drei Hotels. Zimmer mit Aussicht?' },
+    { g: 'Baugattungen', t: 'Schlossherr:in', nx: 'Nächstes Schloss zeigen', c: '3 Schlösser', m: tyM(/^Schloss$/), n: 3, txt: 'Drei Schlösser. Der Hofstaat wartet.' },
+    { g: 'Baugattungen', t: 'Burgherr:in', nx: 'Nächste Burg zeigen', c: '2 Burgen oder Ruinen', m: tyM(/^(Burg|Ruine)$/), n: 2, txt: 'Zwei Burgen erobert, ganz friedlich.' },
+    { g: 'Baugattungen', t: 'Grenzgänger:in', nx: 'Nächsten Grenzstein zeigen', c: '5 Grenzsteine', m: tyM(/^Grenzstein/), n: 5, txt: 'Fünf Grenzsteine. Du weisst jetzt, wo es aufhört.' },
+    { g: 'Baugattungen', t: 'Am Wegrand', nx: 'Nächstes Wegkreuz zeigen', c: '10 Wegkreuze oder Bildstöcke', m: tyM(/Wegkreuz|Bildstock/), n: 10, txt: 'Zehn kleine Zeichen am Weg, die man leicht übersieht.' },
+    { g: 'Baugattungen', t: 'Leinen los', nx: 'Dampfschiff zeigen', c: '1 Dampfschiff (geht ohne Standort, die Schiffe sind unterwegs)', m: p => !!p.ship, n: 1, txt: 'Dein erstes Dampfschiff. Vier weitere sind auf dem See unterwegs.' },
+    { g: 'Baugattungen', t: 'Kapitänspatent', nx: 'Nächstes Dampfschiff zeigen', c: 'alle 5 Dampfschiffe (ohne Standort)', m: p => !!p.ship, n: 5, txt: 'Die ganze Flotte. Alle an Deck!' },
     { g: 'Zeit', t: 'Zeitreisende', c: 'Bauten aus 5 Jahrhunderten', x: () => [new Set(discP().map(cent).filter(Boolean)).size, 5], txt: 'Fünf Jahrhunderte, ohne Zeitmaschine.' },
-    { g: 'Zeit', t: 'Mittelalter', c: '1 Bau von vor 1500', m: p => p.bj && p.bj < 1500, n: 1, txt: 'Älter als die Entdeckung Amerikas.' },
-    { g: 'Zeit', t: 'Barock', c: '5 Bauten aus dem 18. Jahrhundert', m: p => p.bj >= 1700 && p.bj <= 1799, n: 5, txt: 'Fünf Bauten aus dem 18. Jahrhundert.' },
-    { g: 'Zeit', t: 'Gründerzeit', c: '10 Bauten von 1850 bis 1914', m: p => p.bj >= 1850 && p.bj <= 1914, n: 10, txt: 'Zehn Bauten aus der Zeit von Eisenbahn und Hotels.' },
-    { g: 'Zeit', t: 'Zwischen den Kriegen', c: '10 Bauten von 1919 bis 1939', m: p => p.bj >= 1919 && p.bj <= 1939, n: 10, txt: 'Zehn Bauten aus der Zwischenkriegszeit.' },
-    { g: 'Zeit', t: 'Nachkriegsmoderne', c: '10 Bauten ab 1950', m: p => p.bj >= 1950, n: 10, txt: 'Zehn jüngere Bauten. Auch sie gehören zur Baukultur.' },
-    { g: 'Zeit', t: 'Ganz alt', c: () => { const o = oldest(); return o ? `der älteste datierte Bau: ${titleOf(o)}, ${o.gem} (${o.bj})` : 'der älteste datierte Bau'; },
+    { g: 'Zeit', t: 'Mittelalter', nx: 'Nächsten Bau vor 1500 zeigen', c: '1 Bau von vor 1500', m: p => p.bj && p.bj < 1500, n: 1, txt: 'Älter als die Entdeckung Amerikas.' },
+    { g: 'Zeit', t: 'Barock', nx: 'Nächsten Bau aus dem 18. Jh. zeigen', c: '5 Bauten aus dem 18. Jahrhundert', m: p => p.bj >= 1700 && p.bj <= 1799, n: 5, txt: 'Fünf Bauten aus dem 18. Jahrhundert.' },
+    { g: 'Zeit', t: 'Gründerzeit', nx: 'Nächsten Gründerzeitbau zeigen', c: '10 Bauten von 1850 bis 1914', m: p => p.bj >= 1850 && p.bj <= 1914, n: 10, txt: 'Zehn Bauten aus der Zeit von Eisenbahn und Hotels.' },
+    { g: 'Zeit', t: 'Zwischen den Kriegen', nx: 'Nächsten Bau 1919–1939 zeigen', c: '10 Bauten von 1919 bis 1939', m: p => p.bj >= 1919 && p.bj <= 1939, n: 10, txt: 'Zehn Bauten aus der Zwischenkriegszeit.' },
+    { g: 'Zeit', t: 'Nachkriegsmoderne', nx: 'Nächsten Bau ab 1950 zeigen', c: '10 Bauten ab 1950', m: p => p.bj >= 1950, n: 10, txt: 'Zehn jüngere Bauten. Auch sie gehören zur Baukultur.' },
+    { g: 'Zeit', t: 'Ganz alt', nx: 'Ältesten Bau zeigen', c: () => { const o = oldest(); return o ? `der älteste datierte Bau: ${titleOf(o)}, ${o.gem} (${o.bj})` : 'der älteste datierte Bau'; },
       x: () => { const o = oldest(); return [o && disc[o.id] ? 1 : 0, 1]; }, near: () => oldest(), txt: 'Laut Bauinventar der älteste datierte Bau im Kanton.' },
     { g: 'Orte', t: 'Unterwegs', c: 'Bauten in 10 Gemeinden', x: () => [new Set(discP().map(p => p.gem)).size, 10], txt: 'Zehn Gemeinden. Der Kanton wird grösser.' },
     { g: 'Orte', t: 'Kantonskenner:in', c: 'Bauten in 30 Gemeinden', x: () => [new Set(discP().map(p => p.gem)).size, 30], txt: 'Dreissig Gemeinden. Kaum jemand kennt den Kanton so gut.' },
@@ -1076,8 +1076,8 @@
         const by = {}; allP().forEach(p => { if (p.bagr) { const b = by[p.bagr] = by[p.bagr] || [0, 0]; b[1]++; if (disc[p.id]) b[0]++; } });
         const best = Object.values(by).filter(b => b[0]).sort((u, v) => (v[0] / v[1]) - (u[0] / u[1]))[0]; return best ? best : [0, 1]; },
       txt: 'Ein Ensemble ganz entdeckt: Erst zusammen ergeben sie das Bild.' },
-    { g: 'Besonderes', t: 'Nationale Bedeutung', c: '5 Bauten von nationaler Bedeutung (Bundesinventar)', m: p => !!kgsObjs[p.id], n: 5, txt: 'Fünf Kulturgüter, die der Bund zu den wichtigsten zählt.' },
-    { g: 'Besonderes', t: 'Unter Schutz', c: '10 Bauten im Kantonalen Denkmalverzeichnis', m: p => !!p.kdv, n: 10, txt: 'Zehn Bauten, die rechtlich geschützt sind.' },
+    { g: 'Besonderes', t: 'Nationale Bedeutung', nx: 'Nächsten zeigen (nationale Bedeutung)', c: '5 Bauten von nationaler Bedeutung (Bundesinventar)', m: p => !!kgsObjs[p.id], n: 5, txt: 'Fünf Kulturgüter, die der Bund zu den wichtigsten zählt.' },
+    { g: 'Besonderes', t: 'Unter Schutz', nx: 'Nächsten geschützten Bau zeigen', c: '10 Bauten im Kantonalen Denkmalverzeichnis', m: p => !!p.kdv, n: 10, txt: 'Zehn Bauten, die rechtlich geschützt sind.' },
     { g: 'Verstehen', t: 'Leseratte', c: '20 Informationen bis zum Ende gelesen', x: () => [aflags.read.length, 20], txt: 'Zwanzig Mal bis zum letzten Satz.' },
     { g: 'Verstehen', t: 'Zeitreise vor Ort', c: 'nach dem Abstempeln die Zeitreise (historische Karte) genutzt', x: () => [aflags.time ? 1 : 0, 1], txt: 'Du hast gesehen, wie es hier früher aussah.' },
     { g: 'Verstehen', t: 'Themenwander:in', c: 'ein Thema bis zum letzten Objekt durchgegangen', x: () => [aflags.theme ? 1 : 0, 1], txt: 'Ein ganzes Thema, von Anfang bis Ende.' },
@@ -1130,11 +1130,11 @@
     let g0 = '';
     document.getElementById('achList').innerHTML = gameOff ? '' : ACH.map(a => {
       const [h, n] = prog(a), ok = !!achGot[a.id], tot = totalOf(a), head = a.g !== g0 ? `<div class="ach-g">${esc(a.g)}</div>` : ''; g0 = a.g;
-      const canNext = !ok && (a.m || a.near);
+      const canNext = !ok && a.nx && (a.m || a.near);
       return head + `<div class="achc${ok ? ' got' : ''}"><span class="ai">${ok ? '✓' : '🔒'}</span><div class="at"><b>${esc(a.t)}</b><div class="ac">${esc(condOf(a))}</div>`
         + (ok ? `<div class="atx">${esc(txtOf(a))}</div>` : `<div class="bar"><i style="width:${Math.min(100, Math.round(100 * h / n))}%"></i></div>`)
         + `<div class="an"><span>${ok ? 'erreicht am ' + new Date(achGot[a.id]).toLocaleDateString('de-CH') : h + ' von ' + n}${tot !== null ? ' · ' + tot.toLocaleString('de-CH') + ' im Kanton' : ''}</span>`
-        + (canNext ? `<button type="button" class="next" data-a="${a.id}">Nächstes zeigen ›</button>` : '') + '</div></div></div>';
+        + (canNext ? `<button type="button" class="next" data-a="${a.id}">${esc(a.nx)} ›</button>` : '') + '</div></div></div>';
     }).join('');
     const seen = ds.sort((x, y) => disc[y.id] - disc[x.id]);
     document.getElementById('achSeenH').hidden = gameOff || !seen.length;

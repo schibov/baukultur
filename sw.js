@@ -1,5 +1,5 @@
 // Speichert App, Daten und angesehene Fotos im Gerät, damit sie beim nächsten Mal sofort da sind.
-const V = 'wsd-v9', APP = V + '-app', IMG = V + '-img', IMG_MAX = 400;
+const V = 'wsd-v10', APP = V + '-app', IMG = V + '-img', IMG_MAX = 400;
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !k.startsWith(V)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 async function trim() { const c = await caches.open(IMG), ks = await c.keys(); for (let i = 0; i < ks.length - IMG_MAX; i++) await c.delete(ks[i]); }
