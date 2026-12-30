@@ -588,7 +588,7 @@
     ['3725', 'Dampfschiff Uri', 'Uri (Schiff)', 'Dampfschiff Uri in Luzern.JPG', null]]
     .map(([kgs, name, wp, img, bj], i) => ({ kgs, name, wp, img, bj, lon: 8.316422, lat: 47.048471 })); // Standard: Werft SGV; beim Antippen eines Schiffssymbols dessen Ort
   // Ein Schiffssymbol an mehreren Orten, alle öffnen dieselbe Karte mit den fünf Schiffen (Ueli 30.12.). Lage der Stege: BAV-Haltestellen (geo.admin.ch)
-  const FLEET = [['Steg Verkehrshaus-Lido', 8.33488, 47.05095], ['Landungsbrücke 1, Bahnhofquai', 8.31085, 47.05125], ['Werft SGV', 8.316422, 47.048471], ['Seebecken', 8.3245, 47.0468],
+  const FLEET = [['Steg Verkehrshaus-Lido', 8.33488, 47.05095], ['Landungsbrücke 1, Bahnhofquai', 8.3110, 47.0518], ['Werft SGV', 8.316422, 47.048471], ['Seebecken', 8.3245, 47.0468],
     ['Weggis', 8.43322, 47.03128], ['Vitznau', 8.48238, 47.00922], ['Hertenstein', 8.40345, 47.02676], ['Greppen', 8.42684, 47.05605], ['Meggenhorn', 8.35424, 47.03358], ['Kastanienbaum', 8.34105, 47.00795]];
   let lastShip = 'KGS-3721';
   const KGS_SPECIAL = [ // Sonderfälle, einzeln entschieden (Ueli 28./29.12.)
