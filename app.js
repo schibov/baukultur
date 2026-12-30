@@ -508,7 +508,7 @@
   function loadWiki(p) {
     const w = document.getElementById('dWuerd'), ws = document.getElementById('dWsrc'), tag = document.getElementById('heroTag');
     document.querySelector('.clabel').textContent = 'Aus Wikipedia';
-    if (p.ship) document.getElementById('dSub').textContent = 'Eines von fünf historischen Dampfschiffen der SGV, unterwegs auf dem Vierwaldstättersee';
+    if (p.ship) { document.getElementById('dSub').textContent = 'Unterwegs auf dem Vierwaldstättersee. Tippe auf ein Schiff:'; document.querySelector('.clabel').textContent = p.name.replace('Dampfschiff ', '') + ' · aus Wikipedia'; }
     w.className = 'wait sk'; w.textContent = 'Information wird geladen …'; ws.textContent = '';
     fetch('https://de.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(p.wp.replace(/ /g, '_'))).then(r => r.json()).then(d => {
       if (openId !== p.id) return;
@@ -760,7 +760,8 @@
     if (f.properties.fleet) { const q = f.properties; SHIPS.forEach(sh => { const sp = byId['KGS-' + sh.kgs].properties; sp.lon = q.lon; sp.lat = q.lat; }); id = lastShip; f = byId[id]; }
     const p = f.properties; openId = id; mark(p);
     const st = document.getElementById('dShips'); st.hidden = !p.ship;
-    if (p.ship) { lastShip = id; st.innerHTML = SHIPS.map(sh => `<button type="button" role="tab" data-id="KGS-${sh.kgs}" aria-selected="${'KGS-' + sh.kgs === id}">${esc(sh.name.replace('Dampfschiff ', ''))}</button>`).join(''); }
+    const hn = document.getElementById('heroName'); hn.hidden = !p.ship;
+    if (p.ship) { lastShip = id; hn.textContent = p.name.replace('Dampfschiff ', '') + (p.bj ? ', ' + p.bj : ''); st.innerHTML = SHIPS.map(sh => `<button type="button" role="tab" data-id="KGS-${sh.kgs}" aria-selected="${'KGS-' + sh.kgs === id}">${esc(sh.name.replace('Dampfschiff ', ''))}</button>`).join(''); }
     const go = document.getElementById('dGo'); go.hidden = false; document.getElementById('dShare').hidden = false; stampBtn(p); shareTarget = { title: titleOf(p), hash: '#o=' + p.id };
     try { history.replaceState(history.state, '', '#o=' + p.id); } catch (e) {}
     routeTarget = p; go.removeAttribute('href');
@@ -772,6 +773,7 @@
     document.getElementById('dEyebrow').textContent = p.typ || p.kat || '';
     document.getElementById('dTitle').textContent = titleOf(p);
     document.getElementById('dSub').textContent = ((p.name || p.gbez) && p.adr ? p.adr + ', ' : '') + (p.plz && p.plz.includes(p.gem) ? p.plz : (p.plz ? p.plz + ', ' : '') + p.gem);
+    if (p.ship) { document.getElementById('dEyebrow').textContent = 'Dampfschiffe der SGV'; document.getElementById('dTitle').textContent = 'Fünf historische Dampfschiffe'; }
     chips(p, null);
     { const img = document.getElementById('heroImg'); img.hidden = true; img.removeAttribute('src'); document.getElementById('heroCredit').hidden = true;
       photoSrc = ''; photos = []; app.classList.remove('photo'); const tag = document.getElementById('heroTag'); tag.hidden = false; tag.textContent = 'Foto wird geladen …';

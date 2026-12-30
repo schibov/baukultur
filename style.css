@@ -408,7 +408,8 @@ button{font:inherit;color:inherit}
 @keyframes eggPuff{0%{transform:scale(.2);opacity:1}60%{opacity:.9}100%{transform:scale(7);opacity:0}}
 
 /* Dampfschiffe: ein Symbol, eine Karte mit fünf Registern */
-.shiptabs{display:flex;gap:6px;overflow-x:auto;margin:12px -2px 0;padding:2px;scrollbar-width:none}
+.shiptabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px -2px 0;padding:2px;scrollbar-width:none}
 .shiptabs::-webkit-scrollbar{display:none}
 .shiptabs button{flex:0 0 auto;border:1.5px solid rgba(11,30,91,.25);background:#fff;color:#0B1E5B;border-radius:999px;padding:7px 11px;font:600 13px/1 inherit;font-family:inherit;cursor:pointer}
 .shiptabs button[aria-selected="true"]{background:#0B1E5B;border-color:#0B1E5B;color:#fff}
+.hero-name{position:absolute;left:16px;top:16px;background:rgba(11,30,91,.85);color:#fff;font-size:15px;font-weight:700;padding:7px 12px;border-radius:999px;z-index:2}
