@@ -1060,8 +1060,8 @@
     { g: 'Baugattungen', t: 'Burgherr:in', c: '2 Burgen oder Ruinen', m: tyM(/^(Burg|Ruine)$/), n: 2, txt: 'Zwei Burgen erobert, ganz friedlich.' },
     { g: 'Baugattungen', t: 'Grenzgänger:in', c: '5 Grenzsteine', m: tyM(/^Grenzstein/), n: 5, txt: 'Fünf Grenzsteine. Du weisst jetzt, wo es aufhört.' },
     { g: 'Baugattungen', t: 'Am Wegrand', c: '10 Wegkreuze oder Bildstöcke', m: tyM(/Wegkreuz|Bildstock/), n: 10, txt: 'Zehn kleine Zeichen am Weg, die man leicht übersieht.' },
-    { g: 'Baugattungen', t: 'Leinen los', c: '1 Dampfschiff', m: p => !!p.ship, n: 1, txt: 'Dein erstes Dampfschiff. Die anderen liegen gleich daneben.' },
-    { g: 'Baugattungen', t: 'Kapitänspatent', c: 'alle 5 Dampfschiffe', m: p => !!p.ship, n: 5, txt: 'Die ganze Flotte. Alle an Deck!' },
+    { g: 'Baugattungen', t: 'Leinen los', c: '1 Dampfschiff (geht ohne Standort, die Schiffe sind unterwegs)', m: p => !!p.ship, n: 1, txt: 'Dein erstes Dampfschiff. Vier weitere sind auf dem See unterwegs.' },
+    { g: 'Baugattungen', t: 'Kapitänspatent', c: 'alle 5 Dampfschiffe (ohne Standort)', m: p => !!p.ship, n: 5, txt: 'Die ganze Flotte. Alle an Deck!' },
     { g: 'Zeit', t: 'Zeitreisende', c: 'Bauten aus 5 Jahrhunderten', x: () => [new Set(discP().map(cent).filter(Boolean)).size, 5], txt: 'Fünf Jahrhunderte, ohne Zeitmaschine.' },
     { g: 'Zeit', t: 'Mittelalter', c: '1 Bau von vor 1500', m: p => p.bj && p.bj < 1500, n: 1, txt: 'Älter als die Entdeckung Amerikas.' },
     { g: 'Zeit', t: 'Barock', c: '5 Bauten aus dem 18. Jahrhundert', m: p => p.bj >= 1700 && p.bj <= 1799, n: 5, txt: 'Fünf Bauten aus dem 18. Jahrhundert.' },
@@ -1101,14 +1101,14 @@
   function stampBtn(p) {
     sb.hidden = gameOff; if (gameOff) return; sb.dataset.id = p.id; sb.className = 'go share stamp';
     if (disc[p.id]) { sb.classList.add('done'); sb.textContent = '✓ Entdeckt'; sb.title = 'Abgestempelt am ' + new Date(disc[p.id]).toLocaleDateString('de-CH'); return; }
-    const near = me && distM(me.lon, me.lat, p.lon, p.lat) <= STAMP_M;
+    const near = p.ship || (me && distM(me.lon, me.lat, p.lon, p.lat) <= STAMP_M); // Schiffe: ohne Standort, sie sind unterwegs (Ueli 30.12.)
     sb.textContent = 'Abstempeln'; if (!near) sb.classList.add('far');
   }
   sb.onclick = () => {
     const f = byId[sb.dataset.id]; if (!f || gameOff) return; const p = f.properties;
     if (disc[p.id]) { say('Schon abgestempelt. Unter «Entdeckt» siehst du alle deine Entdeckungen.'); return; }
-    if (!me) { say('Abstempeln geht nur vor Ort. Ich suche deinen Standort …'); stampWait = p.id; locate(false); return; }
-    const d = distM(me.lon, me.lat, p.lon, p.lat);
+    if (!p.ship && !me) { say('Abstempeln geht nur vor Ort. Ich suche deinen Standort …'); stampWait = p.id; locate(false); return; }
+    const d = p.ship ? 0 : distM(me.lon, me.lat, p.lon, p.lat);
     if (d > STAMP_M) { say(`Abstempeln geht nur vor Ort: Du bist ${d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'} entfernt.`); stampBtn(p); return; }
     disc[p.id] = Date.now(); lsPut('disc-v1', disc); stampBtn(p);
     if (new Date().getHours() < 7) { aflags.early = 1; lsPut('achFlags-v1', aflags); }
