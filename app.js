@@ -182,7 +182,7 @@
       if (pm.has(id)) { const el = pm.get(id).getElement(); el.style.setProperty('--c', c); el.classList.toggle('u', !!p.u); return; }
       const el = document.createElement('button'); el.type = 'button'; el.className = 'ppin' + (p.u ? ' u' : ''); el.style.setProperty('--c', c);
       el.setAttribute('aria-label', titleOf(p));
-      el.innerHTML = `<span>${ICON[p.kind]}<img alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(id.toUpperCase())}" onerror="this.remove()"></span>`;
+      el.innerHTML = `<span>${ICON[p.kind]}${p.fleet ? '' : `<img alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" src="https://www.geo.lu.ch/cmi/getimage.php?guid=${esc(id.toUpperCase())}" onerror="this.remove()">`}</span>`;
       el.addEventListener('click', ev => { ev.stopPropagation(); open(id); });
       try { pm.set(id, new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([p.lon, p.lat]).addTo(map)); } catch (e) {}
     });
@@ -231,7 +231,7 @@
     ALL.forEach(f => {
       const p = f.properties; if (p.hid || !passes(p)) return;
       const ex = existed(p); if (!ex) return;
-      p.u = ex === 1 ? 1 : 0; p.c = colOf(p); p.ic = `pin|${p.c}|${p.kind}`; p.sk = (p.u ? 10 : 0) - (p.bew || 0) - (p.kdv ? 1 : 0);
+      p.u = ex === 1 ? 1 : 0; p.c = colOf(p); p.ic = `pin|${p.c}|${p.kind}`; p.sk = (p.u ? 10 : 0) - (p.bew || 0) - (p.kdv ? 1 : 0); if (p.fleet) p.sk = -20; // Schiffssymbol nie von anderen Pins verdeckt
       sel.push(f);
     });
     if (!map.getSource('shapes')) return;
@@ -588,8 +588,9 @@
     ['3725', 'Dampfschiff Uri', 'Uri (Schiff)', 'Dampfschiff Uri in Luzern.JPG', null]]
     .map(([kgs, name, wp, img, bj], i) => ({ kgs, name, wp, img, bj, lon: 8.316422, lat: 47.048471 })); // Standard: Werft SGV; beim Antippen eines Schiffssymbols dessen Ort
   // Ein Schiffssymbol an mehreren Orten, alle öffnen dieselbe Karte mit den fünf Schiffen (Ueli 30.12.). Lage der Stege: BAV-Haltestellen (geo.admin.ch)
-  const FLEET = [['Steg Verkehrshaus-Lido', 8.33488, 47.05095], ['Landungsbrücke 1, Bahnhofquai', 8.3110, 47.0518], ['Werft SGV', 8.316422, 47.048471], ['Seebecken', 8.3245, 47.0468],
-    ['Weggis', 8.43322, 47.03128], ['Vitznau', 8.48238, 47.00922], ['Hertenstein', 8.40345, 47.02676], ['Greppen', 8.42684, 47.05605], ['Meggenhorn', 8.35424, 47.03358], ['Kastanienbaum', 8.34105, 47.00795]];
+  const FLEET = [['Steg Verkehrshaus-Lido', 8.33360, 47.05062], ['Landungsbrücke 1, Bahnhofquai', 8.31015, 47.05167], ['Werft SGV', 8.316422, 47.048471], ['Seebecken', 8.3253, 47.0496],
+    ['Weggis', 8.43322, 47.03100], ['Vitznau', 8.48192, 47.00979], ['Hertenstein', 8.40364, 47.02635], ['Greppen', 8.42650, 47.05595], ['Meggenhorn', 8.35410, 47.03345], ['Kastanienbaum', 8.34150, 47.00800],
+    ['Meggen', 8.37995, 47.04420]]; // auf dem Wasser vor dem Steg, nach Uelis Bildern vom 30.12.
   let lastShip = 'KGS-3721';
   const KGS_SPECIAL = [ // Sonderfälle, einzeln entschieden (Ueli 28./29.12.)
     { kgs: '3855', objs: ['F2733142-8764-4908-9A2B-1C7931A4F5BA', '91A8DD8E-F1BD-4FA6-B23B-D4AF4C9F2252'], grp: '5CE8F27B-AEB4-4034-A28B-B992037165AF' }, // Kloster St. Urban: auch bei der Klosterkirche (Chor, Schiff)
