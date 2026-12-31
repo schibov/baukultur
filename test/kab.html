@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Test Kunst am Bau 2</title>
+<style>body{font:14px/1.4 system-ui;margin:12px}pre{white-space:pre-wrap;font-size:13px}</style></head>
+<body><h2>Test 2: Kunst am Bau – Fotos/Anhänge?</h2><pre id="out">lädt …</pre>
+<script>
+const out = document.getElementById('out'), log = s => out.textContent += '\n' + s;
+let n = 0;
+const jsonp = url => new Promise((res, rej) => { const cb = '__k' + (n++), s = document.createElement('script'); const t = setTimeout(() => rej('Zeitüberschreitung'), 15000);
+  window[cb] = d => { clearTimeout(t); res(d); }; s.onerror = () => { clearTimeout(t); rej('nicht erreichbar'); }; s.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb; document.head.appendChild(s); });
+const tryIt = async (label, url, f) => { try { const d = await jsonp(url); log(label + ': ' + f(d)); } catch (e) { log(label + ': ' + e); } };
+(async () => {
+  out.textContent = '';
+  await tryIt('Portal-Element', 'https://poi.stadtluzern.ch/portal/sharing/rest/content/items/d7f2304f26fb4ce0abe19d7ff2b6af4f?f=json', d => [d.title, d.type, d.url, (d.snippet || ''), (d.description || '').replace(/<[^>]+>/g, ' ').slice(0, 300), 'Lizenz: ' + (d.licenseInfo || '').replace(/<[^>]+>/g, ' ').slice(0, 200)].join(' | '));
+  const bases = ['https://map.stadtluzern.ch/server/rest/services/OGD/kunst_am_bau/MapServer/33', 'https://map.stadtluzern.ch/server/rest/services/OGD/kunst_am_bau/FeatureServer/33'];
+  for (const b of bases) await tryIt(b.split('/').slice(-2).join('/'), b + '?f=json', d => 'Anhänge: ' + d.hasAttachments + ' | Felder: ' + (d.fields || []).map(f => f.name).join(', '));
+  await tryIt('Anhänge (Feature 1–60)', bases[1] + '/queryAttachments?objectIds=' + Array.from({ length: 60 }, (_, i) => i + 1).join(',') + '&f=json', d => (d.attachmentGroups || []).length + ' Werke mit Anhängen; Beispiel: ' + JSON.stringify((d.attachmentGroups || [])[0] || d.error || {}).slice(0, 300));
+  log('\nFERTIG');
+})();
+</script></body></html>
