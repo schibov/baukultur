@@ -1,53 +1,69 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Test HLS-Brücke Kriens</title>
 <style>body{font:13px/1.4 system-ui;margin:12px}pre{white-space:pre-wrap}</style></head>
-<body><h1>HLS-Brücke über Namen – Kriens</h1><pre id="out">läuft …</pre>
+<body><h1>HLS-Brücke über Namen – Kanton</h1><pre id="out">läuft …</pre>
 <script>
 const DP = 'https://svc.geo.lu.ch/geoshare2/rest/services/managed/WKKULDEN_COL_V1_MP/MapServer/';
 const out = document.getElementById('out'); const log = s => out.textContent += '\n' + s;
 let cb = 0;
-function jsonp(url, ms = 30000) { return new Promise((res, rej) => { const n = '__j' + (cb++), s = document.createElement('script'); const t = setTimeout(() => { delete window[n]; rej('timeout'); }, ms);
-  window[n] = d => { clearTimeout(t); delete window[n]; s.remove(); res(d); }; s.src = url + '&callback=' + n; s.onerror = () => rej('err'); document.head.appendChild(s); }); }
+function jsonp(url, ms = 40000) { return new Promise((res, rej) => { const n = '__j' + (cb++), s = document.createElement('script'); const t = setTimeout(() => { delete window[n]; s.remove(); rej('timeout'); }, ms);
+  window[n] = d => { clearTimeout(t); delete window[n]; s.remove(); res(d); }; s.src = url + '&callback=' + n; s.onerror = () => { clearTimeout(t); rej('err'); }; document.head.appendChild(s); }); }
+async function retry(f, n = 3) { for (let i = 0; i < n; i++) { try { return await f(); } catch (e) { if (i === n - 1) throw e; } } }
 const SPARQL = `PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-SELECT DISTINCT ?p ?pl ?hls ?fn ?arch WHERE {
+SELECT DISTINCT ?p ?pl ?hls ?fn ?arch ?fam WHERE {
   ?p wdt:P902 ?hls .
-  { ?p wdt:P106 wd:Q42973 . BIND(1 AS ?arch) } UNION { ?p wdt:P19|wdt:P20|wdt:P551|wdt:P937|wdt:P159|wdt:P740 ?o . ?o wdt:P131+ wd:Q12121 }
+  { ?p wdt:P106 wd:Q42973 . BIND(1 AS ?arch) } UNION { ?p wdt:P31 wd:Q8436 . BIND(1 AS ?fam) } UNION { ?p wdt:P19|wdt:P20|wdt:P551|wdt:P937|wdt:P159|wdt:P740 ?o . ?o wdt:P131+ wd:Q12121 }
   ?p rdfs:label ?pl . FILTER(LANG(?pl) = "de")
   OPTIONAL { ?p wdt:P734 ?f . ?f rdfs:label ?fn . FILTER(LANG(?fn) = "de") }
 }`;
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 (async () => {
   try {
     out.textContent = '';
-    const ids = await (await fetch('kriens_ids.json')).json();
-    const texts = [];
-    for (const [layers, list] of [[[10, 11, 12], ids.o], [[13], ids.g]]) {
-      for (let i = 0; i < list.length; i += 40) {
-        const chunk = list.slice(i, i + 40).map(x => `'{${x.toUpperCase()}}'`).join(',');
-        for (const l of layers) {
-          const d = await jsonp(`${DP}${l}/query?where=${encodeURIComponent('OBJE_ID IN (' + chunk + ')')}&outFields=OBJE_ID,WUERDIGUNG,STR_NAME${l === 13 ? ',BAGR_NAME' : ''}&returnGeometry=false&f=json`);
-          (d.features || []).forEach(f => { const a = f.attributes; if (a.WUERDIGUNG) texts.push({ id: a.OBJE_ID, l, name: a.BAGR_NAME || a.STR_NAME || '', t: a.WUERDIGUNG }); });
-        }
-      }
-    }
-    log('Infotexte Kriens: ' + texts.length);
+    const O = {}; (await (await fetch('../data/objekte.geojson')).json()).features.forEach(f => { const p = f.properties; if (p.bew >= 2 || p.kdv) O[p.id.toUpperCase()] = { name: p.name || p.typ, gem: p.gem, adr: p.adr || '' }; });
+    (await (await fetch('../data/baugruppen.geojson')).json()).features.forEach(f => { const p = f.properties; O[p.id.toUpperCase()] = { name: p.name, gem: p.gem || '', adr: '', grp: 1 }; });
+    const all = Object.keys(O), objs = all.filter(k => !O[k].grp), grps = all.filter(k => O[k].grp);
+    log('Objekte ' + objs.length + ', Baugruppen ' + grps.length);
+    const jobs = [];
+    for (const [layers, list] of [[[10, 11, 12], objs], [[13], grps]]) for (let i = 0; i < list.length; i += 70) for (const l of layers) jobs.push([l, list.slice(i, i + 70)]);
+    const texts = []; let done = 0;
+    async function worker() { while (jobs.length) { const [l, ch] = jobs.shift(); const w = 'OBJE_ID IN (' + ch.map(x => `'{${x}}'`).join(',') + ')';
+      const d = await retry(() => jsonp(`${DP}${l}/query?where=${encodeURIComponent(w)}&outFields=OBJE_ID,WUERDIGUNG&returnGeometry=false&f=json`));
+      (d.features || []).forEach(f => { const a = f.attributes, id = a.OBJE_ID.replace(/[{}]/g, ''); if (a.WUERDIGUNG && O[id]) texts.push({ id, ...O[id], t: a.WUERDIGUNG.replace(/\s+/g, ' ') }); });
+      if (++done % 25 === 0) document.title = 'Abfragen ' + done; } }
+    await Promise.all([1, 2, 3, 4, 5].map(worker));
+    log('Infotexte: ' + texts.length);
     const r = await fetch('https://qlever.dev/api/wikidata?query=' + encodeURIComponent(SPARQL), { headers: { Accept: 'application/sparql-results+json' } });
     const j = await r.json(); const P = {};
-    j.results.bindings.forEach(b => { const k = b.p.value; P[k] = P[k] || { name: b.pl.value, hls: b.hls.value, fn: b.fn ? b.fn.value : '', arch: !!b.arch }; });
-    const people = Object.values(P); log('HLS-Einträge (Luzern-Bezug oder Architekt): ' + people.length);
-    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const hits = [];
+    j.results.bindings.forEach(b => { const k = b.p.value; P[k] = P[k] || { q: k.split('/').pop(), name: b.pl.value, hls: b.hls.value, fn: b.fn ? b.fn.value : '', arch: !!b.arch, fam: !!b.fam }; });
+    const people = Object.values(P); log('HLS-Einträge: ' + people.length + ' (Familien ' + people.filter(p => p.fam).length + ')');
+    // Häufige Wörter (in vielen Texten), Ortsnamen und Strassenwörter → Nachname allein zählt nicht
+    const df = {}; texts.forEach(x => new Set(x.t.match(/\b[A-ZÄÖÜ][a-zäöüß]+\b/g) || []).forEach(w => df[w] = (df[w] || 0) + 1));
+    const place = new Set(); Object.values(O).forEach(o => { (o.gem || '').split(/[\s()]+/).forEach(w => w && place.add(w)); (o.adr || '').split(/\s+/).forEach(w => w.length > 3 && place.add(w.replace(/str\.?$|strasse$/, ''))); });
+    const STOP = new Set(['Schweiz', 'Wohl', 'Sonnenberg', 'Kirche', 'Kapelle', 'Haus', 'Hof', 'Berg', 'Matt', 'Mühle', 'Stein', 'Bach', 'Dorf', 'Ganz', 'Klein', 'Gross', 'Lang', 'Kurz', 'Neu', 'Alt', 'Weiss', 'Schwarz', 'Roth', 'Winter', 'Sommer', 'Frei', 'Wagner', 'Schmid', 'Müller', 'Meyer', 'Meier', 'Keller', 'Huber', 'Fischer', 'Weber', 'Zimmermann', 'Schneider', 'Bauer', 'Wirz']);
+    const rows = [];
     texts.forEach(x => people.forEach(p => {
-      const full = new RegExp('\\b' + esc(p.name) + '\\b').test(x.t);
-      const sur = p.fn || p.name.split(' ').slice(-1)[0];
-      if (sur.length < 4) return;
-      const m = x.t.match(new RegExp('.{0,60}\\b' + esc(sur) + '\\b.{0,60}'));
-      if (!full && !m) return;
-      const first = p.name.split(' ')[0], firstOk = new RegExp('\\b' + esc(first) + '\\b').test(x.t);
-      hits.push({ x, p, lvl: full ? 'A voller Name' : firstOk ? 'B Vor- und Nachname getrennt' : 'C nur Nachname', snip: m ? m[0] : '' });
+      const nm = p.name.replace(/\s*\(.*\)$/, '');
+      const sur = p.fam ? nm.replace(/^(von|de|zur|zum)\s+/i, '') : (p.fn || nm.split(' ').slice(-1)[0]);
+      if (!sur || sur.length < 3) return;
+      let lvl = '';
+      if (p.fam) { if (new RegExp('[Ff]amilie\\s+(von\\s+)?' + esc(sur) + '\\b|\\b' + esc(sur) + '-?[Ff]amilie|[Ff]amilien?\\s+' + esc(sur) + '\\b').test(x.t)) lvl = 'F'; }
+      else if (nm.includes(' ') && new RegExp('\\b' + esc(nm) + '\\b').test(x.t)) lvl = 'A';
+      else if (new RegExp('[a-zäöü,;]\\s+' + esc(sur) + '\\b').test(x.t)) {
+        const first = nm.split(' ')[0];
+        if (first !== sur && new RegExp('\\b' + esc(first) + '\\b').test(x.t)) lvl = 'B';
+        else if (!STOP.has(sur) && !place.has(sur) && (df[sur] || 0) <= 12) lvl = 'C';
+      }
+      if (!lvl) return;
+      const m = x.t.match(new RegExp('.{0,70}\\b' + esc(lvl === 'A' ? nm : sur) + '.{0,50}'));
+      rows.push([lvl, x.gem, x.name, x.adr, x.id, x.grp ? 'Baugruppe' : 'Objekt', p.name + (p.arch ? ' (Architekt)' : p.fam ? ' (Familie)' : ''), 'https://hls-dhs-dss.ch/de/articles/' + p.hls + '/', p.q, m ? m[0].trim() : '']);
     }));
-    hits.sort((a, b) => a.lvl.localeCompare(b.lvl));
-    log('Treffer: ' + hits.length + ' (A ' + hits.filter(h => h.lvl[0] === 'A').length + ', B ' + hits.filter(h => h.lvl[0] === 'B').length + ', C ' + hits.filter(h => h.lvl[0] === 'C').length + ')\n');
-    hits.forEach(h => log(`[${h.lvl[0]}] ${h.x.name} (${h.x.id.slice(1, 9)}, L${h.x.l}) → ${h.p.name}${h.p.arch ? ' [Architekt]' : ''} HLS ${h.p.hls} | «${h.snip}»`));
+    rows.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]) || a[2].localeCompare(b[2]));
+    const c = k => rows.filter(r => r[0] === k).length;
+    log(`Treffer ${rows.length}: A ${c('A')}, F ${c('F')}, B ${c('B')}, C ${c('C')}`);
+    const tsv = ['Stufe\tGemeinde\tObjekt\tAdresse\tID\tArt\tHLS-Eintrag\tHLS-Link\tWikidata\tTextstelle'].concat(rows.map(r => r.map(v => String(v).replace(/\t/g, ' ')).join('\t'))).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tsv], { type: 'text/tab-separated-values' })); a.download = 'hls_vorschlaege.tsv'; a.textContent = 'Herunterladen'; a.id = 'dl'; document.body.appendChild(a);
+    log('FERTIG');
   } catch (e) { log('FEHLER ' + e); }
 })();
 </script></body></html>
