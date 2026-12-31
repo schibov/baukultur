@@ -63,6 +63,10 @@ const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     log(`Treffer ${rows.length}: A ${c('A')}, F ${c('F')}, B ${c('B')}, C ${c('C')}`);
     const tsv = ['Stufe\tGemeinde\tObjekt\tAdresse\tID\tArt\tHLS-Eintrag\tHLS-Link\tWikidata\tTextstelle'].concat(rows.map(r => r.map(v => String(v).replace(/\t/g, ' ')).join('\t'))).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([tsv], { type: 'text/tab-separated-values' })); a.download = 'hls_vorschlaege.tsv'; a.textContent = 'Herunterladen'; a.id = 'dl'; document.body.appendChild(a);
+    const cnt = {}; rows.filter(r => r[0] === 'C').forEach(r => cnt[r[6]] = (cnt[r[6]] || 0) + 1);
+    log('C häufigste: ' + Object.entries(cnt).sort((x, y) => y[1] - x[1]).slice(0, 60).map(([k, v]) => k + ' ' + v).join('; '));
+    log('ZEILEN');
+    rows.forEach(r => log([r[0], r[1].replace(/\s*\(LU\)/, ''), r[2], r[4].slice(0, 8), r[6], r[7].split('/')[6], r[9].slice(0, 90)].join('|')));
     log('FERTIG');
   } catch (e) { log('FEHLER ' + e); }
 })();
