@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Test Kunst am Bau</title>
+<style>body{font:14px/1.4 system-ui;margin:12px}pre{white-space:pre-wrap;font-size:12px}</style></head>
+<body><h2>Test: Kunst am Bau, Stadt Luzern</h2><pre id="out">lädt …</pre>
+<script>
+const out = document.getElementById('out'), log = s => out.textContent += '\n' + s;
+const B = 'https://map.stadtluzern.ch/server/rest/services/OGD/kunst_am_bau/MapServer';
+let n = 0;
+const jsonp = url => new Promise((res, rej) => { const cb = '__k' + (n++), s = document.createElement('script'); const t = setTimeout(() => rej('Zeitüberschreitung'), 20000);
+  window[cb] = d => { clearTimeout(t); res(d); }; s.onerror = () => { clearTimeout(t); rej('nicht erreichbar'); }; s.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb; document.head.appendChild(s); });
+(async () => {
+  out.textContent = '';
+  try {
+    const svc = await jsonp(B + '?f=json');
+    log('Ebenen: ' + (svc.layers || []).map(l => l.id + ' ' + l.name).join('; '));
+    for (const l of svc.layers || []) {
+      const info = await jsonp(`${B}/${l.id}?f=json`);
+      log(`\n== Ebene ${l.id} ${l.name}\nFelder: ` + (info.fields || []).map(f => f.name + (f.alias && f.alias !== f.name ? ' (' + f.alias + ')' : '')).join(', '));
+      const q = await jsonp(`${B}/${l.id}/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&f=json`);
+      const fs = q.features || []; log('Anzahl: ' + fs.length);
+      fs.slice(0, 8).forEach(f => log(JSON.stringify(f.attributes)));
+      document.body.dataset.done = '1';
+    }
+  } catch (e) { log('FEHLER: ' + e); }
+  log('\nFERTIG');
+})();
+</script></body></html>
