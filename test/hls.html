@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Test HLS-Brücke Kriens</title>
+<style>body{font:13px/1.4 system-ui;margin:12px}pre{white-space:pre-wrap}</style></head>
+<body><h1>HLS-Brücke über Namen – Kriens</h1><pre id="out">läuft …</pre>
+<script>
+const DP = 'https://svc.geo.lu.ch/geoshare2/rest/services/managed/WKKULDEN_COL_V1_MP/MapServer/';
+const out = document.getElementById('out'); const log = s => out.textContent += '\n' + s;
+let cb = 0;
+function jsonp(url, ms = 30000) { return new Promise((res, rej) => { const n = '__j' + (cb++), s = document.createElement('script'); const t = setTimeout(() => { delete window[n]; rej('timeout'); }, ms);
+  window[n] = d => { clearTimeout(t); delete window[n]; s.remove(); res(d); }; s.src = url + '&callback=' + n; s.onerror = () => rej('err'); document.head.appendChild(s); }); }
+const SPARQL = `PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT DISTINCT ?p ?pl ?hls ?fn ?arch WHERE {
+  ?p wdt:P902 ?hls .
+  { ?p wdt:P106 wd:Q42973 . BIND(1 AS ?arch) } UNION { ?p wdt:P19|wdt:P20|wdt:P551|wdt:P937|wdt:P159|wdt:P740 ?o . ?o wdt:P131+ wd:Q12121 }
+  ?p rdfs:label ?pl . FILTER(LANG(?pl) = "de")
+  OPTIONAL { ?p wdt:P734 ?f . ?f rdfs:label ?fn . FILTER(LANG(?fn) = "de") }
+}`;
+(async () => {
+  try {
+    out.textContent = '';
+    const ids = await (await fetch('kriens_ids.json')).json();
+    const texts = [];
+    for (const [layers, list] of [[[10, 11, 12], ids.o], [[13], ids.g]]) {
+      for (let i = 0; i < list.length; i += 40) {
+        const chunk = list.slice(i, i + 40).map(x => `'{${x.toUpperCase()}}'`).join(',');
+        for (const l of layers) {
+          const d = await jsonp(`${DP}${l}/query?where=${encodeURIComponent('OBJE_ID IN (' + chunk + ')')}&outFields=OBJE_ID,WUERDIGUNG,STR_NAME${l === 13 ? ',BAGR_NAME' : ''}&returnGeometry=false&f=json`);
+          (d.features || []).forEach(f => { const a = f.attributes; if (a.WUERDIGUNG) texts.push({ id: a.OBJE_ID, l, name: a.BAGR_NAME || a.STR_NAME || '', t: a.WUERDIGUNG }); });
+        }
+      }
+    }
+    log('Infotexte Kriens: ' + texts.length);
+    const r = await fetch('https://qlever.dev/api/wikidata?query=' + encodeURIComponent(SPARQL), { headers: { Accept: 'application/sparql-results+json' } });
+    const j = await r.json(); const P = {};
+    j.results.bindings.forEach(b => { const k = b.p.value; P[k] = P[k] || { name: b.pl.value, hls: b.hls.value, fn: b.fn ? b.fn.value : '', arch: !!b.arch }; });
+    const people = Object.values(P); log('HLS-Einträge (Luzern-Bezug oder Architekt): ' + people.length);
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const hits = [];
+    texts.forEach(x => people.forEach(p => {
+      const full = new RegExp('\\b' + esc(p.name) + '\\b').test(x.t);
+      const sur = p.fn || p.name.split(' ').slice(-1)[0];
+      if (sur.length < 4) return;
+      const m = x.t.match(new RegExp('.{0,60}\\b' + esc(sur) + '\\b.{0,60}'));
+      if (!full && !m) return;
+      const first = p.name.split(' ')[0], firstOk = new RegExp('\\b' + esc(first) + '\\b').test(x.t);
+      hits.push({ x, p, lvl: full ? 'A voller Name' : firstOk ? 'B Vor- und Nachname getrennt' : 'C nur Nachname', snip: m ? m[0] : '' });
+    }));
+    hits.sort((a, b) => a.lvl.localeCompare(b.lvl));
+    log('Treffer: ' + hits.length + ' (A ' + hits.filter(h => h.lvl[0] === 'A').length + ', B ' + hits.filter(h => h.lvl[0] === 'B').length + ', C ' + hits.filter(h => h.lvl[0] === 'C').length + ')\n');
+    hits.forEach(h => log(`[${h.lvl[0]}] ${h.x.name} (${h.x.id.slice(1, 9)}, L${h.x.l}) → ${h.p.name}${h.p.arch ? ' [Architekt]' : ''} HLS ${h.p.hls} | «${h.snip}»`));
+  } catch (e) { log('FEHLER ' + e); }
+})();
+</script></body></html>
